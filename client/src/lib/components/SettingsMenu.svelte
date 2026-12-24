@@ -297,9 +297,9 @@
 					{/each}
 				</div>
 
-				<!-- Three across stacked, four once there is a column to fill:
-				     seven sets over three rows left one alone on the last, and
-				     that orphan set the middle column's height by itself. -->
+				<!-- Only the sets that change the board in view. The flat ones also
+				     draw what a 3D board leaves flat (captures, the promotion picker,
+				     diagrams), but offered beside it they look like they do nothing. -->
 				<h2 class="mt-4 {HEADING}">Pieces</h2>
 				{#if boardPrefs.in3d}
 					<div class="grid grid-cols-3 gap-2">
@@ -337,30 +337,32 @@
 							</button>
 						{/each}
 					</div>
-					<!-- still drawn flat beside the 3D board, by the set chosen here -->
-					<h2 class="mt-4 {HEADING}">Captures and diagrams</h2>
-				{/if}
-				<div class="grid grid-cols-3 gap-2 lg:grid-cols-4">
-					{#each PIECE_SETS as set (set.id)}
-						<button
-							aria-pressed={boardPrefs.pieceSet === set.id}
-							onclick={() => boardPrefs.setPieceSet(set.id)}
-							class="flex flex-col items-center gap-0.5 rounded-xs border p-2 {boardPrefs.pieceSet ===
-							set.id
-								? 'border-accent bg-accent-soft'
-								: 'border-line hover:border-faint'}"
-						>
-							<img src="/pieces/{set.id}/wN.svg" alt="" class="h-8 w-8" />
-							<span
-								class="text-[10.5px] {boardPrefs.pieceSet === set.id
-									? 'font-semibold text-ink'
-									: 'text-muted'}"
+				{:else}
+					<!-- Three across stacked, four once there is a column to fill:
+					     seven sets over three rows left one alone on the last, and
+					     that orphan set the middle column's height by itself. -->
+					<div class="grid grid-cols-3 gap-2 lg:grid-cols-4">
+						{#each PIECE_SETS as set (set.id)}
+							<button
+								aria-pressed={boardPrefs.pieceSet === set.id}
+								onclick={() => boardPrefs.setPieceSet(set.id)}
+								class="flex flex-col items-center gap-0.5 rounded-xs border p-2 {boardPrefs.pieceSet ===
+								set.id
+									? 'border-accent bg-accent-soft'
+									: 'border-line hover:border-faint'}"
 							>
-								{set.label}
-							</span>
-						</button>
-					{/each}
-				</div>
+								<img src="/pieces/{set.id}/wN.svg" alt="" class="h-8 w-8" />
+								<span
+									class="text-[10.5px] {boardPrefs.pieceSet === set.id
+										? 'font-semibold text-ink'
+										: 'text-muted'}"
+								>
+									{set.label}
+								</span>
+							</button>
+						{/each}
+					</div>
+				{/if}
 			</div>
 
 			<div class={COLUMN_RULE}></div>

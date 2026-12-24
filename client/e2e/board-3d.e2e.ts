@@ -47,8 +47,15 @@ test('3D is chosen in Settings, applies at once, and is remembered', async ({ pa
 	await page.goto('/');
 	await expect(page.locator('cg-board')).toBeVisible();
 
+	// each view offers only the pieces that change its own board
+	const flatSet = page.getByRole('button', { name: 'Merida', exact: true });
+	const set3d = page.getByTestId('piece-set-3d-staunton');
 	await page.getByTestId('settings-button').click();
+	await expect(flatSet).toBeVisible();
+	await expect(set3d).toHaveCount(0);
 	await page.getByTestId('board-view-3d').click();
+	await expect(set3d).toBeVisible();
+	await expect(flatSet).toHaveCount(0);
 	await drawn(page);
 	await expect(page.locator('cg-board')).toHaveCount(0);
 
