@@ -127,6 +127,9 @@ export class BoardScene {
 	private men = new Map<Key, Man>();
 	private tweens = new Map<object, Tween>();
 	private frame = 0;
+	/** What the canvas was last sized to. */
+	private size = '';
+	private painted = false;
 
 	private orientation: Color = 'white';
 	private rules: BoardRules = { turnColor: 'white', viewOnly: true };
@@ -244,13 +247,20 @@ export class BoardScene {
 
 	resize(width: number, height: number) {
 		if (!width || !height) return;
-		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+		// Told once on starting whether or not anything changed; a frame is dear
+		// enough, on a machine with no GPU above all, not to draw one twice.
+		const ratio = Math.min(window.devicePixelRatio, 2);
+		const size = `${width}x${height}@${ratio}`;
+		if (size === this.size) return;
+		this.size = size;
+		this.renderer.setPixelRatio(ratio);
 		this.renderer.setSize(width, height, false);
 		this.camera.aspect = width / height;
 		this.camera.updateProjectionMatrix();
 		// Now, not next frame: sizing a canvas empties it, and the browser is
-		// about to paint.
-		this.paint();
+		// about to paint. Unless there was nothing on it yet to lose.
+		if (this.painted) this.paint();
+		else this.draw();
 	}
 
 	setLook(theme: BoardTheme, orientation: Color) {
@@ -744,6 +754,7 @@ export class BoardScene {
 			done?.();
 		}
 		this.renderer.render(this.scene, this.camera);
+		this.painted = true;
 		if (this.tweens.size) this.draw();
 	}
 }

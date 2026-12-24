@@ -28,10 +28,18 @@ async function chooses3d(page: Page) {
 	await page.addInitScript(() => localStorage.setItem('leechess.boardView', '3d'));
 }
 
-/** Drawn, not merely mounted: the canvas has a scene in it to press on. */
+/** Drawn, not merely mounted: the canvas has a scene in it to press on.
+ *
+ * Given far longer than the usual 5s. With no GPU the first frame is drawn in
+ * software, and the page is held up until it is done: 1.5s of it on four quick
+ * cores, while Stockfish warms up on the same ones, and past 5s on a CI runner
+ * having a slow day. It says nothing about a machine that has a GPU. */
 async function drawn(page: Page) {
-	await expect(board(page).locator('canvas')).toBeVisible();
+	await expect(board(page).locator('canvas')).toBeVisible({ timeout: 20_000 });
 }
+
+// ...and some of these draw a board more than once.
+test.describe.configure({ timeout: 60_000 });
 
 test('3D is chosen in Settings, applies at once, and is remembered', async ({ page }) => {
 	const errors = consoleErrors(page);
@@ -40,11 +48,11 @@ test('3D is chosen in Settings, applies at once, and is remembered', async ({ pa
 
 	await page.getByTestId('settings-button').click();
 	await page.getByTestId('board-view-3d').click();
-	await expect(board(page).locator('canvas')).toBeVisible();
+	await drawn(page);
 	await expect(page.locator('cg-board')).toHaveCount(0);
 
 	await page.reload();
-	await expect(board(page).locator('canvas')).toBeVisible();
+	await drawn(page);
 
 	await page.getByTestId('settings-button').click();
 	await page.getByTestId('board-view-flat').click();
@@ -130,7 +138,7 @@ test('the board survives losing its WebGL context', async ({ page }) => {
 			.loseContext()
 	);
 	await expect.poll(() => first!.evaluate((canvas) => canvas.isConnected)).toBe(false);
-	await expect(board(page).locator('canvas')).toBeVisible();
+	await drawn(page);
 
 	await press(page, 'd2');
 	await press(page, 'd4');

@@ -34,6 +34,7 @@
 			onunsupported();
 			return;
 		}
+		mine.resize(canvas.clientWidth, canvas.clientHeight);
 		scene = mine;
 
 		const resized = new ResizeObserver(() => mine.resize(canvas.clientWidth, canvas.clientHeight));
