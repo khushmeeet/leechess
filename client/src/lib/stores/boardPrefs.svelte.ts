@@ -45,6 +45,11 @@ class BoardPrefs {
 		if (browser) localStorage.setItem(THEME_KEY, name);
 	}
 
+	/** Whether boards are actually being drawn in 3D: asked for, and possible. */
+	get in3d(): boolean {
+		return this.view === '3d' && !this.no3d;
+	}
+
 	setView(view: BoardView) {
 		this.view = view;
 		this.no3d = false; // asking again is a reason to try again

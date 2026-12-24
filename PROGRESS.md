@@ -31,6 +31,9 @@ screen that has a full-size one. The eight palettes apply to both.
 - **A press can mean two squares.** Pieces lean over the square behind them. `resolvePress`
   settles it: the piece you can see wins, except on the middle of a legal destination.
 - **It only draws when something changes.** Stockfish is on the same CPU.
+- **Nothing is drawn behind it.** The canvas is transparent and the ground is only a shadow, so
+  the board stands on the page in light and dark. Its box is 6:5 rather than square
+  (`ASPECT`), because that is the shape of a board in perspective.
 - Pieces and wood are generated in code: no model or texture files, so nothing to license.
 - Not carried over from chessground: right-click arrows. The small diagrams stay flat.
 

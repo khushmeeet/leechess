@@ -5,7 +5,7 @@
 	import '$lib/pieces.css';
 	import { boardVars } from '$lib/boardThemes';
 	import { readCheck } from '$lib/boardCheck';
-	import { squareOnScreen } from '$lib/board3d/geometry';
+	import { ASPECT, squareOnScreen } from '$lib/board3d/geometry';
 	import { boardPrefs } from '$lib/stores/boardPrefs.svelte';
 	import BoardFlat from './BoardFlat.svelte';
 
@@ -98,7 +98,7 @@
 		localSync += 1; // fen prop never changed — this snaps the pawn back
 	}
 
-	const in3d = $derived(boardPrefs.view === '3d' && !boardPrefs.no3d);
+	const in3d = $derived(boardPrefs.in3d);
 
 	// picker geometry: the column sits on the destination file, growing from
 	// the promotion square's edge of the board toward the middle
@@ -210,13 +210,13 @@
 	data-check={check && (check.mate ? 'mate' : 'check')}
 >
 	{@render eliminatedRow(topColor)}
-	<div class="relative aspect-square w-full">
+	<div class="relative w-full" class:in3d style="aspect-ratio: {in3d ? ASPECT : 1}">
 		{#if in3d}
 			<!-- three.js is bigger than all the rest of the app's code, so it
 			     is only ever fetched by someone who asked for this board. If it
 			     cannot be fetched the flat one is still a board. -->
 			{#await import('./Board3D.svelte')}
-				<div class="table" data-testid="board-3d-loading"></div>
+				<!-- its place is held by the box around it -->
 			{:then { default: Board3D }}
 				<Board3D
 					{fen}
@@ -276,14 +276,6 @@
 />
 
 <style>
-	/* Holds the 3D board's place, in its table's colour, while it arrives. */
-	.table {
-		width: 100%;
-		height: 100%;
-		border-radius: 2px;
-		background: #24140d;
-	}
-
 	.eliminated-row {
 		display: flex;
 		height: 1.75rem;
@@ -336,6 +328,12 @@
 		z-index: 10;
 		background: rgb(0 0 0 / 30%);
 		transition: opacity 140ms var(--ease-rise);
+	}
+
+	/* The 3D board does not fill its box, and a shade over the box would draw
+	 * one round it. Veiled in the page's own colour, only the board recedes. */
+	.in3d .promo-backdrop {
+		background: color-mix(in srgb, var(--color-paper) 55%, transparent);
 	}
 
 	/* Grows off the edge the pawn is promoting on. The column is already

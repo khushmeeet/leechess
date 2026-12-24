@@ -25,6 +25,7 @@ import {
 	Raycaster,
 	RingGeometry,
 	Scene,
+	ShadowMaterial,
 	Shape,
 	ShapeGeometry,
 	Vector2,
@@ -40,18 +41,20 @@ import type { Color, Key } from 'chessground/types';
 import type { BoardTheme } from '$lib/boardThemes';
 import type { CheckState } from '$lib/boardCheck';
 import {
+	ASPECT,
 	BOARD_HALF,
 	CAMERA,
 	CAMERA_POSITION,
 	resolvePress,
 	squareToWorld,
 	unproject,
+	VERTICAL_FOV,
 	worldToSquare,
 	type ScreenPoint
 } from './geometry';
 import { buildPieces, type PieceGeometries } from './pieces';
 import { planPosition, type PlacedPiece } from './position';
-import { boardTop, checkGlow, frameColor, tableTop } from './textures';
+import { boardTop, checkGlow, frameColor } from './textures';
 
 const MOVE_MS = 240;
 const SLAB = 0.42;
@@ -105,7 +108,7 @@ interface Press {
 export class BoardScene {
 	private renderer: WebGLRenderer;
 	private scene = new Scene();
-	private camera = new PerspectiveCamera(CAMERA.fov, 1, 5, 60);
+	private camera = new PerspectiveCamera(VERTICAL_FOV, ASPECT, 5, 60);
 	private raycaster = new Raycaster();
 
 	private geometries: PieceGeometries;
@@ -139,7 +142,13 @@ export class BoardScene {
 		private canvas: HTMLCanvasElement,
 		private onmove: (orig: Key, dest: Key) => void
 	) {
-		this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+		this.renderer = new WebGLRenderer({
+			canvas,
+			antialias: true,
+			// the page shows through: only the board is drawn, and its shadow
+			alpha: true,
+			powerPreference: 'low-power'
+		});
 		this.renderer.toneMapping = NeutralToneMapping;
 		this.renderer.toneMappingExposure = 1.05;
 		this.renderer.shadowMap.enabled = true;
@@ -196,13 +205,14 @@ export class BoardScene {
 	}
 
 	private furnish() {
-		const table = new Mesh(
+		// What the board stands on is the page itself, so all there is of it is
+		// the shadow — without one the board looks pasted on.
+		const ground = new Mesh(
 			new PlaneGeometry(40, 40).rotateX(-Math.PI / 2),
-			new MeshStandardMaterial({ map: tableTop(), roughness: 0.7 })
+			new ShadowMaterial({ opacity: 0.28 })
 		);
-		table.material.map!.repeat.set(4, 4);
-		table.position.y = -SLAB;
-		table.receiveShadow = true;
+		ground.position.y = -SLAB;
+		ground.receiveShadow = true;
 
 		const slab = new Mesh(
 			new RoundedBoxGeometry(BOARD_HALF * 2, SLAB, BOARD_HALF * 2, 3, 0.05),
@@ -222,7 +232,7 @@ export class BoardScene {
 			uv.setXY(i, trim + uv.getX(i) * (1 - 2 * trim), trim + uv.getY(i) * (1 - 2 * trim));
 		}
 		face.receiveShadow = true;
-		this.scene.add(table, slab, face);
+		this.scene.add(ground, slab, face);
 	}
 
 	// ---- What the page tells the board -------------------------------------

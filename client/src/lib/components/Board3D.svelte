@@ -106,9 +106,6 @@
 	.board-3d {
 		width: 100%;
 		height: 100%;
-		overflow: hidden;
-		border-radius: 2px;
-		background: #24140d;
 		user-select: none;
 		-webkit-user-select: none;
 		-webkit-touch-callout: none;

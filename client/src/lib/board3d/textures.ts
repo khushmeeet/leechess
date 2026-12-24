@@ -1,6 +1,6 @@
 /** Every surface of the 3D board, drawn on a canvas at load. */
 
-import { CanvasTexture, Color as Tint, MirroredRepeatWrapping, SRGBColorSpace } from 'three';
+import { CanvasTexture, Color as Tint, SRGBColorSpace } from 'three';
 import type { Color } from 'chessground/types';
 import type { BoardTheme } from '$lib/boardThemes';
 import { BOARD_HALF } from './geometry';
@@ -143,27 +143,6 @@ export function boardTop(theme: BoardTheme, orientation: Color): CanvasTexture {
 		ctx.fillText(rank, edge * 0.48, along);
 	}
 	return texture(ctx);
-}
-
-/** The table the board stands on. Dark whatever the palette or the page: it
- * is there to be the thing the board is brighter than. */
-export function tableTop(): CanvasTexture {
-	const ctx = canvas(1024);
-	const random = seeded(7);
-	ctx.fillStyle = '#4b2e20';
-	ctx.fillRect(0, 0, 1024, 1024);
-	const plank = 1024 / 4;
-	for (let i = 0; i < 4; i++) {
-		ctx.fillStyle = `rgba(0, 0, 0, ${random() * 0.18})`;
-		ctx.fillRect(0, i * plank, 1024, plank);
-		grain(ctx, 0, i * plank, 1024, plank, random, 0.3);
-		ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-		ctx.fillRect(0, i * plank, 1024, 2);
-	}
-	const result = texture(ctx);
-	// mirrored, so the grain meets itself at every edge
-	result.wrapS = result.wrapT = MirroredRepeatWrapping;
-	return result;
 }
 
 /** The red glow under a king in check: the same stops as `square.check` in

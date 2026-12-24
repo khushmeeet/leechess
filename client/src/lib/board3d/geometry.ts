@@ -15,9 +15,14 @@ import type { Color, Key } from 'chessground/types';
 /** Half the slab's width: four squares and the frame around them. */
 export const BOARD_HALF = 4.55;
 
+/** Width over height of the picture. In perspective the board is wider than it
+ * is tall, and there is nothing behind it to fill a square with. */
+export const ASPECT = 1.2;
+
 /** Steep enough that a king's crown stops short of the middle of the square
  * behind it, shallow enough that the pieces still stand up. */
 export const CAMERA = {
+	/** Across, not down. */
 	fov: 26,
 	elevation: (59 * Math.PI) / 180,
 	distance: 22.9,
@@ -29,6 +34,9 @@ export const CAMERA = {
 const SIN = Math.sin(CAMERA.elevation);
 const COS = Math.cos(CAMERA.elevation);
 const TAN = Math.tan((CAMERA.fov * Math.PI) / 360);
+
+/** The same field of view measured the way three.js wants it: down. */
+export const VERTICAL_FOV = (Math.atan(TAN / ASPECT) * 360) / Math.PI;
 
 export const CAMERA_POSITION = {
 	x: 0,
@@ -66,14 +74,14 @@ export function project(x: number, y: number, z: number): ScreenPoint {
 	const dz = z - CAMERA_POSITION.z;
 	const depth = -dy * SIN - dz * COS;
 	const up = dy * COS - dz * SIN;
-	return { x: 0.5 + x / (2 * depth * TAN), y: 0.5 - up / (2 * depth * TAN) };
+	return { x: 0.5 + x / (2 * depth * TAN), y: 0.5 - (up * ASPECT) / (2 * depth * TAN) };
 }
 
 /** Where a point on the canvas meets the board's surface. The camera looks
  * down at every pixel of it, so there is always an answer. */
 export function unproject(point: ScreenPoint): { x: number; z: number } {
 	const across = (2 * point.x - 1) * TAN;
-	const up = (1 - 2 * point.y) * TAN;
+	const up = ((1 - 2 * point.y) * TAN) / ASPECT;
 	const dirY = -SIN + up * COS;
 	const dirZ = -COS - up * SIN;
 	const t = -CAMERA_POSITION.y / dirY;
