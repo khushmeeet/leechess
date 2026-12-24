@@ -36,9 +36,9 @@ screen that has a full-size one. The eight palettes apply to both.
   (`ASPECT`), because that is the shape of a board in perspective.
 - Pieces and wood are generated in code: no model or texture files, so nothing to license.
 - **It has its own piece sets** (`board3d/sets.ts`): Staunton, Slim, Modern, Metal. The flat sets
-  are drawings with no third dimension to give it. While 3D is on, Settings → Pieces offers these
-  instead; it used to go on offering the flat ones, which changed nothing on the board. Each view
-  remembers its own, and the flat set still draws captures, promotion and the small diagrams.
+  are drawings with no third dimension to give it. While 3D is on, Settings → Pieces offers these,
+  and the flat sets move down under "Captures and diagrams", which they still draw (with the
+  promotion picker). Each view remembers its own.
 - Not carried over from chessground: right-click arrows. The small diagrams stay flat.
 
 ---

@@ -28,6 +28,11 @@ function texture(ctx: CanvasRenderingContext2D): CanvasTexture {
 	const result = new CanvasTexture(ctx.canvas);
 	result.colorSpace = SRGBColorSpace;
 	result.anisotropy = 8;
+	// The canvas goes with it. Left to the garbage collector they pile up, and
+	// iOS stops handing out new ones past a total size.
+	result.addEventListener('dispose', () => {
+		ctx.canvas.width = ctx.canvas.height = 0;
+	});
 	return result;
 }
 

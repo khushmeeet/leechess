@@ -55,10 +55,17 @@ test('3D is chosen in Settings, applies at once, and is remembered', async ({ pa
 	await page.reload();
 	await drawn(page);
 
+	const canvas = await board(page).locator('canvas').elementHandle();
 	await page.getByTestId('settings-button').click();
 	await page.getByTestId('board-view-flat').click();
 	await expect(page.locator('cg-board')).toBeVisible();
 	await expect(board(page)).toHaveCount(0);
+	// a page may only have so many contexts, so a board that goes gives its back
+	await expect
+		.poll(() =>
+			canvas!.evaluate((c) => (c as HTMLCanvasElement).getContext('webgl2')!.isContextLost())
+		)
+		.toBe(true);
 	expect(errors).toEqual([]);
 });
 

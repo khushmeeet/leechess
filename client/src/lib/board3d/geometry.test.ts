@@ -55,13 +55,19 @@ describe('which square a press means', () => {
 	const press = (
 		on: Key,
 		piece: Key | undefined,
-		{ off = 0, dests = [] as Key[], mine = [] as Key[] } = {}
+		{
+			off = 0,
+			selected = undefined as Key | undefined,
+			dests = [] as Key[],
+			mine = [] as Key[]
+		} = {}
 	) => {
 		const { x, z } = squareToWorld(on, 'white');
 		return resolvePress({
 			surface: { x, z: z + off },
 			piece,
 			orientation: 'white',
+			selected,
 			dests,
 			isMovable: (key) => mine.includes(key)
 		});
@@ -84,6 +90,28 @@ describe('which square a press means', () => {
 
 	it('takes the piece that is pointed at', () => {
 		expect(press('d6', 'd5', { off: 0.4, dests: ['d5', 'd6'] })).toBe('d5');
+	});
+
+	it('is the selected piece pressed again, not the legal square its crown covers', () => {
+		const king = {
+			off: 0.19,
+			selected: 'e4' as Key,
+			dests: ['e5'] as Key[],
+			mine: ['e4'] as Key[]
+		};
+		expect(press('e5', 'e4', king)).toBe('e4');
+		expect(press('e5', undefined, king)).toBe('e5');
+	});
+
+	it('is the piece to be taken, not the legal square its crown covers', () => {
+		// queen selected on f5: she can take on e5 or go to e6
+		const queen = {
+			off: 0.26,
+			selected: 'f5' as Key,
+			dests: ['e5', 'e6'] as Key[],
+			mine: ['f5'] as Key[]
+		};
+		expect(press('e6', 'e5', queen)).toBe('e5');
 	});
 
 	it('looks past a piece that nothing can be done with', () => {

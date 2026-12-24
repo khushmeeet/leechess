@@ -21,6 +21,7 @@
 	import { clampEval } from '$lib/classification';
 	import { gameOutcome } from '$lib/result';
 	import { rise } from '$lib/transitions';
+	import { boardPrefs } from '$lib/stores/boardPrefs.svelte';
 	import { displayPrefs } from '$lib/stores/displayPrefs.svelte';
 	import { LiveSession, openFriendGame } from '$lib/stores/live.svelte';
 	import { session as account } from '$lib/stores/session.svelte';
@@ -376,9 +377,15 @@
 						     with them. It is set to carry display type over the
 						     lightest square palette, which is the case that decides
 						     it — under that the position still reads through, as the
-						     record of the game the result is standing on. -->
+						     record of the game the result is standing on.
+
+						     The 3D board is the exception: it has the page behind it,
+						     not a box to shade in, so there it fades into the page's
+						     own paper, and the type is ink. -->
 						<div
-							class="@container absolute inset-x-0 inset-y-7 z-10 grid content-center bg-[rgb(18_16_12/78%)] text-center"
+							class="@container absolute inset-x-0 inset-y-7 z-10 grid content-center text-center {boardPrefs.in3d
+								? 'bg-paper/78'
+								: 'bg-[rgb(18_16_12/78%)]'}"
 							data-testid="friend-result"
 							aria-hidden="true"
 							in:fade={{ duration: beat(240) }}
@@ -400,7 +407,9 @@
 							     broken over two lines, and the tracking is what stops the
 							     small line from reading as a subtitle to the big one. -->
 							<p
-								class="px-4 font-display text-[clamp(1.75rem,7cqw,2.75rem)] leading-[1.05] text-balance text-[#f4efe4]/85"
+								class="px-4 font-display text-[clamp(1.75rem,7cqw,2.75rem)] leading-[1.05] text-balance {boardPrefs.in3d
+									? 'text-ink/85'
+									: 'text-[#f4efe4]/85'}"
 								in:rise={{ y: 8, duration: 340, delay: beat(100) }}
 							>
 								{resultTitle}
@@ -412,7 +421,9 @@
 								     that creates the overlay around it — so without it the
 								     middle beat of the sequence is simply already there. -->
 								<p
-									class="mt-2.5 px-4 text-[11px] font-medium tracking-[0.2em] text-[#f4efe4]/55 uppercase"
+									class="mt-2.5 px-4 text-[11px] font-medium tracking-[0.2em] uppercase {boardPrefs.in3d
+										? 'text-ink/75'
+										: 'text-[#f4efe4]/55'}"
 									in:rise|global={{ y: 6, duration: 300, delay: beat(180) }}
 								>
 									{endLine}

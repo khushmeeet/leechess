@@ -131,6 +131,8 @@ export interface PressTarget {
 	/** The square of the piece drawn under the press, if there is one. */
 	piece: Key | undefined;
 	orientation: Color;
+	/** The square of the selected piece, if one is selected. */
+	selected?: Key;
 	/** Legal destinations of the selected piece, if one is selected. */
 	dests?: readonly Key[];
 	/** Whether the piece on a square is the player's to pick up. */
@@ -143,18 +145,21 @@ export interface PressTarget {
  * the square behind its own, so one pixel can belong to two squares: the head
  * of the pawn on e2, and the surface of e3. People press the thing they can
  * see, so the piece wins — unless what it covers is a square the selected
- * piece can go to and the press is on the middle of it, where the marker is. */
+ * piece can go to and the press is on the middle of it, where the marker is.
+ * Even then the piece wins if it is the selected one or one that can be taken:
+ * a press on either already means something, and a move is hard to take back. */
 export function resolvePress(press: PressTarget): Key | undefined {
-	const { surface, piece, orientation, dests, isMovable } = press;
+	const { surface, piece, orientation, selected, dests, isMovable } = press;
 	const square = worldToSquare(surface.x, surface.z, orientation);
 	if (!piece || piece === square) return square;
+	if (piece === selected || dests?.includes(piece)) return piece;
 
 	const squareIsLegal = square !== undefined && dests?.includes(square);
 	if (squareIsLegal) {
 		const middle = squareToWorld(square, orientation);
 		if (Math.hypot(surface.x - middle.x, surface.z - middle.z) < CENTRE) return square;
 	}
-	if (dests?.includes(piece) || isMovable(piece)) return piece;
+	if (isMovable(piece)) return piece;
 	// a piece that can be neither taken nor picked up is only in the way
 	return square;
 }

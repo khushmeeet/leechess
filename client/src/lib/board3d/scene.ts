@@ -353,6 +353,7 @@ export class BoardScene {
 		cancelAnimationFrame(this.frame);
 		this.frame = -1;
 		this.scene.traverse((object) => {
+			if (object instanceof DirectionalLight) object.dispose(); // its shadow map
 			if (!(object instanceof Mesh)) return;
 			object.geometry.dispose();
 			for (const material of [object.material].flat()) {
@@ -365,6 +366,9 @@ export class BoardScene {
 		for (const glow of Object.values(this.glows)) glow.dispose();
 		this.environment.dispose();
 		this.renderer.dispose();
+		// Disposing empties the context but keeps it, and a browser allows a page
+		// only so many: a run of puzzles, each with its own board, uses them up.
+		if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();
 	}
 
 	// ---- Pieces ------------------------------------------------------------
@@ -450,6 +454,7 @@ export class BoardScene {
 			surface: unproject(point),
 			piece,
 			orientation: this.orientation,
+			selected: this.selected,
 			dests: this.destsOf(this.selected),
 			isMovable: this.isMovable
 		});

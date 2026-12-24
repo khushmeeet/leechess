@@ -337,29 +337,30 @@
 							</button>
 						{/each}
 					</div>
-				{:else}
-					<div class="grid grid-cols-3 gap-2 lg:grid-cols-4">
-						{#each PIECE_SETS as set (set.id)}
-							<button
-								aria-pressed={boardPrefs.pieceSet === set.id}
-								onclick={() => boardPrefs.setPieceSet(set.id)}
-								class="flex flex-col items-center gap-0.5 rounded-xs border p-2 {boardPrefs.pieceSet ===
-								set.id
-									? 'border-accent bg-accent-soft'
-									: 'border-line hover:border-faint'}"
-							>
-								<img src="/pieces/{set.id}/wN.svg" alt="" class="h-8 w-8" />
-								<span
-									class="text-[10.5px] {boardPrefs.pieceSet === set.id
-										? 'font-semibold text-ink'
-										: 'text-muted'}"
-								>
-									{set.label}
-								</span>
-							</button>
-						{/each}
-					</div>
+					<!-- still drawn flat beside the 3D board, by the set chosen here -->
+					<h2 class="mt-4 {HEADING}">Captures and diagrams</h2>
 				{/if}
+				<div class="grid grid-cols-3 gap-2 lg:grid-cols-4">
+					{#each PIECE_SETS as set (set.id)}
+						<button
+							aria-pressed={boardPrefs.pieceSet === set.id}
+							onclick={() => boardPrefs.setPieceSet(set.id)}
+							class="flex flex-col items-center gap-0.5 rounded-xs border p-2 {boardPrefs.pieceSet ===
+							set.id
+								? 'border-accent bg-accent-soft'
+								: 'border-line hover:border-faint'}"
+						>
+							<img src="/pieces/{set.id}/wN.svg" alt="" class="h-8 w-8" />
+							<span
+								class="text-[10.5px] {boardPrefs.pieceSet === set.id
+									? 'font-semibold text-ink'
+									: 'text-muted'}"
+							>
+								{set.label}
+							</span>
+						</button>
+					{/each}
+				</div>
 			</div>
 
 			<div class={COLUMN_RULE}></div>
