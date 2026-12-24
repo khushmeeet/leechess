@@ -1,6 +1,7 @@
 import type { Key } from 'chessground/types';
 import type { Page } from '@playwright/test';
 import { project, squareOnScreen, squareToWorld } from '../src/lib/board3d/geometry';
+import { PIECE_SETS_3D } from '../src/lib/board3d/sets';
 import { expect, test } from './fixtures';
 import { consoleErrors, restoreActiveGame, waitForEngineReady } from './helpers';
 
@@ -58,6 +59,46 @@ test('3D is chosen in Settings, applies at once, and is remembered', async ({ pa
 	await page.getByTestId('board-view-flat').click();
 	await expect(page.locator('cg-board')).toBeVisible();
 	await expect(board(page)).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test('choosing other pieces changes the ones on the board', async ({ page }) => {
+	const errors = consoleErrors(page);
+	await chooses3d(page);
+	await page.goto('/');
+	await drawn(page);
+	const before = await fen(page);
+
+	// The board is a picture, so it is compared as one: with itself first, or a
+	// difference afterwards would prove nothing.
+	const picture = async () => (await board(page).screenshot()).toString('base64');
+	const choose = async (set: string) => {
+		await page.getByTestId('settings-button').click();
+		await page.getByTestId(`piece-set-3d-${set}`).click();
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId(`piece-set-3d-${set}`)).toBeHidden();
+	};
+	await choose('staunton');
+	const seen = [await picture()];
+	expect(await picture()).toBe(seen[0]);
+
+	for (const { id } of PIECE_SETS_3D.filter((set) => set.id !== 'staunton')) {
+		await choose(id);
+		await expect.poll(async () => seen.includes(await picture()), id).toBe(false);
+		seen.push(await picture());
+	}
+	expect(await fen(page)).toBe(before);
+
+	// the last one chosen is still there next time, and still plays
+	const last = PIECE_SETS_3D[PIECE_SETS_3D.length - 1].id;
+	await page.reload();
+	await drawn(page);
+	await page.getByTestId('settings-button').click();
+	await expect(page.getByTestId(`piece-set-3d-${last}`)).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('Escape');
+	await press(page, 'g1');
+	await press(page, 'f3');
+	await expect.poll(() => fen(page)).toMatch(/\/5N2\//);
 	expect(errors).toEqual([]);
 });
 

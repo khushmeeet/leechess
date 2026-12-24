@@ -55,6 +55,7 @@ import {
 } from './geometry';
 import { buildPieces, type PieceGeometries } from './pieces';
 import { planPosition, type PlacedPiece } from './position';
+import { pieceSet3d, type Finish, type PieceSet3dId } from './sets';
 import { boardTop, checkGlow, frameColor } from './textures';
 
 const MOVE_MS = 240;
@@ -114,12 +115,13 @@ export class BoardScene {
 	private camera = new PerspectiveCamera(VERTICAL_FOV, ASPECT, 5, 60);
 	private raycaster = new Raycaster();
 
-	private geometries: PieceGeometries;
-	private ink: Record<Color, MeshPhysicalMaterial>;
+	private geometries!: PieceGeometries;
+	private ink!: Record<Color, MeshPhysicalMaterial>;
+	private set: PieceSet3dId | undefined;
 	private top: MeshStandardMaterial;
 	private slab: MeshStandardMaterial;
 	private glows: Partial<Record<'check' | 'mate', Texture>> = {};
-	private environment: { dispose: () => void };
+	private environment: { texture: Texture; dispose: () => void };
 	private pieceLayer = new Group();
 	private markLayer = new Group();
 	private hoverLayer = new Group();
@@ -148,6 +150,7 @@ export class BoardScene {
 	/** Throws if the browser cannot give the canvas a WebGL context. */
 	constructor(
 		private canvas: HTMLCanvasElement,
+		set: PieceSet3dId,
 		private onmove: (orig: Key, dest: Key) => void
 	) {
 		this.renderer = new WebGLRenderer({
@@ -166,22 +169,16 @@ export class BoardScene {
 		this.camera.lookAt(0, CAMERA.target.y, CAMERA.target.z);
 		this.camera.updateMatrixWorld();
 
-		this.geometries = buildPieces();
-		const lacquer = { vertexColors: true, clearcoat: 0.35, clearcoatRoughness: 0.35 };
-		this.ink = {
-			white: new MeshPhysicalMaterial({ ...lacquer, color: '#e9dfcd', roughness: 0.48 }),
-			black: new MeshPhysicalMaterial({ ...lacquer, color: '#43352d', roughness: 0.4 })
-		};
-
 		this.top = new MeshStandardMaterial({ roughness: 0.62 });
 		this.slab = new MeshStandardMaterial({ roughness: 0.55 });
 		this.environment = this.light();
+		this.setPieces(set);
 		this.furnish();
 		this.scene.add(this.pieceLayer, this.markLayer, this.hoverLayer);
 		this.listen();
 	}
 
-	private light(): { dispose: () => void } {
+	private light(): { texture: Texture; dispose: () => void } {
 		const pmrem = new PMREMGenerator(this.renderer);
 		const room = new RoomEnvironment();
 		const environment = pmrem.fromScene(room, 0.04);
@@ -275,6 +272,42 @@ export class BoardScene {
 			for (const [key, man] of this.men) this.stand(man, key);
 		}
 		this.renderMarks();
+	}
+
+	/** Play with another set. The men stay where they are. */
+	setPieces(id: PieceSet3dId) {
+		if (id === this.set) return;
+		this.set = id;
+		// one on its way off the board is in nobody's list to be changed
+		this.settle();
+		const { shape, white, black } = pieceSet3d(id);
+		const old = [...Object.values(this.geometries ?? {}), ...Object.values(this.ink ?? {})];
+		this.geometries = buildPieces(shape);
+		this.ink = { white: this.finish(white), black: this.finish(black) };
+		for (const { mesh, role, color } of this.men.values()) {
+			mesh.geometry = this.geometries[role];
+			mesh.material = this.ink[color];
+		}
+		for (const thing of old) thing.dispose();
+		this.draw();
+	}
+
+	private finish({ color, roughness, metal, varnish = 0 }: Finish): MeshPhysicalMaterial {
+		const material = new MeshPhysicalMaterial({
+			vertexColors: true,
+			color,
+			roughness,
+			clearcoat: varnish,
+			clearcoatRoughness: 0.35
+		});
+		if (metal) {
+			// Metal has no colour but what it reflects, and the room is turned
+			// down low for the sake of the wood.
+			material.metalness = 1;
+			material.envMap = this.environment.texture;
+			material.envMapIntensity = 1.1;
+		}
+		return material;
 	}
 
 	/** Bring the men to a position, from wherever they are — including halfway

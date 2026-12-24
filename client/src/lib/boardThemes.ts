@@ -36,9 +36,9 @@ export const PIECE_SETS = [
 	{ id: 'leipzig', label: 'Leipzig' }
 ] as const;
 
-/** How the board is drawn. The palette applies to either; the 3D board brings
- * its own men (lib/board3d), so there the piece set is left to the captured
- * rows, the promotion picker and the small diagrams. */
+/** How the board is drawn. The palette applies to either; the 3D board has
+ * sets of its own (lib/board3d/sets.ts), and the ones above still draw the
+ * captured rows, the promotion picker and the small diagrams beside it. */
 export const BOARD_VIEWS = [
 	{ id: 'flat', label: 'Flat' },
 	{ id: '3d', label: '3D' }

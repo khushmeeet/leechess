@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { BoardScene } from '$lib/board3d/scene';
 	import { boardPrefs } from '$lib/stores/boardPrefs.svelte';
 	import type { BoardSurface } from './boardSurface';
@@ -29,7 +30,9 @@
 	function draw(canvas: HTMLCanvasElement) {
 		let mine: BoardScene;
 		try {
-			mine = new BoardScene(canvas, (orig, dest) => onmove(orig, dest));
+			// untracked, or choosing another set would start a new canvas for it
+			const set = untrack(() => boardPrefs.pieceSet3d);
+			mine = new BoardScene(canvas, set, (orig, dest) => onmove(orig, dest));
 		} catch {
 			onunsupported();
 			return;
@@ -75,6 +78,8 @@
 		}
 		return () => (stale = true);
 	});
+
+	$effect(() => scene?.setPieces(boardPrefs.pieceSet3d));
 
 	let shown: BoardScene | undefined;
 	$effect(() => {

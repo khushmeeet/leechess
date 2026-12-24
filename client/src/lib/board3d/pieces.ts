@@ -1,7 +1,7 @@
 /** The 3D men, turned in code rather than loaded: five are profiles spun on a
  * lathe and the knight is a silhouette cut from a block, which is roughly how
  * wooden ones are made. No model files means nothing to fetch, license or
- * fail to load.
+ * fail to load. Which sets there are, and what each is made of, is in sets.ts.
  *
  * Units are squares. Each stands on y = 0, centred on its own square. */
 
@@ -17,25 +17,11 @@ import {
 } from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Role } from 'chessground/types';
-
-type Profile = [radius: number, height: number][];
+import { KINGS, modernFoot, slimFoot, stauntonFoot, type PieceSet3d, type Profile } from './sets';
 
 const LATHE_SEGMENTS = 40;
 /** Edges sharper than this stay sharp; anything gentler is shaded round. */
 const CREASE = (38 * Math.PI) / 180;
-
-/** The stepped foot every piece shares, scaled to its own width. */
-function foot(radius: number): Profile {
-	return [
-		[0, 0],
-		[radius, 0],
-		[radius, 0.05],
-		[radius * 0.97, 0.085],
-		[radius * 0.86, 0.11],
-		[radius * 0.84, 0.14],
-		[radius * 0.76, 0.18]
-	];
-}
 
 /** Points along a circular arc, for heads and collars. Angles in degrees from
  * straight down (0) round to straight up (180). */
@@ -73,134 +59,76 @@ function assemble(parts: BufferGeometry[]): BufferGeometry {
 	return toCreasedNormals(mergeGeometries(parts), CREASE);
 }
 
-function pawn(): BufferGeometry {
-	return assemble([
-		lathe([
-			...foot(0.29),
-			[0.15, 0.25],
-			[0.11, 0.36],
-			[0.095, 0.46],
-			[0.17, 0.485],
-			[0.175, 0.505],
-			[0.1, 0.535],
-			...arc(0.145, 0.65, 40, 180)
-		])
-	]);
-}
-
-function rook(): BufferGeometry {
-	// Six merlons with gaps between, standing on the rim of a hollow top.
-	const MERLONS = 6;
-	const merlons = Array.from({ length: MERLONS }, (_, i) => {
-		const start = (i / MERLONS) * Math.PI * 2;
-		const end = start + (0.62 / MERLONS) * Math.PI * 2;
+/** Blocks standing round the rim of a rook. `solid` is how much of the rim
+ * they take up. */
+function battlements(
+	count: number,
+	solid: number,
+	inner: number,
+	outer: number,
+	y: number,
+	height: number
+): BufferGeometry[] {
+	return Array.from({ length: count }, (_, i) => {
+		const start = (i / count) * Math.PI * 2;
+		const end = start + (solid / count) * Math.PI * 2;
 		const block = new Shape();
-		block.absarc(0, 0, 0.245, start, end, false);
-		block.absarc(0, 0, 0.155, end, start, true);
+		block.absarc(0, 0, outer, start, end, false);
+		block.absarc(0, 0, inner, end, start, true);
 		block.closePath();
 		return shade(
-			new ExtrudeGeometry(block, { depth: 0.1, bevelEnabled: false, curveSegments: 6 })
+			new ExtrudeGeometry(block, { depth: height, bevelEnabled: false, curveSegments: 6 })
 				.rotateX(-Math.PI / 2)
-				.translate(0, 0.77, 0)
+				.translate(0, y, 0)
 		);
 	});
-	return assemble([
-		lathe([
-			...foot(0.33),
-			[0.21, 0.26],
-			[0.18, 0.38],
-			[0.17, 0.54],
-			[0.18, 0.6],
-			[0.235, 0.63],
-			[0.245, 0.66],
-			[0.245, 0.775],
-			[0.155, 0.775],
-			[0.155, 0.72],
-			[0, 0.72]
-		]),
-		...merlons
-	]);
 }
 
-function bishop(): BufferGeometry {
-	const mitre: Profile = [
-		[0.09, 0.66],
-		[0.135, 0.71],
-		[0.155, 0.77],
-		[0.15, 0.83],
-		[0.125, 0.89],
-		[0.085, 0.95],
-		[0.045, 0.99]
-	];
-	return assemble([
-		lathe([
-			...foot(0.31),
-			[0.17, 0.26],
-			[0.12, 0.4],
-			[0.095, 0.56],
-			[0.18, 0.59],
-			[0.185, 0.61],
-			[0.105, 0.645],
-			...mitre,
-			...arc(0.045, 1.02, 40, 180, 6)
-		]),
-		// the cut in the mitre
-		shade(new BoxGeometry(0.02, 0.15, 0.2).rotateZ(-0.55).translate(0.075, 0.86, 0.06), 0.3)
-	]);
+/** The slanting cut in a bishop's mitre. */
+function cut(x: number, y: number, length = 0.15): BufferGeometry {
+	return shade(new BoxGeometry(0.02, length, 0.2).rotateZ(-0.55).translate(x, y, 0.06), 0.3);
 }
 
-function queen(): BufferGeometry {
-	const POINTS = 9;
-	const points = Array.from({ length: POINTS }, (_, i) => {
-		const angle = (i / POINTS) * Math.PI * 2;
-		return ball(0.038, Math.cos(angle) * 0.2, 1.035, Math.sin(angle) * 0.2);
+/** A ring of small balls, for a queen's crown. */
+function pearls(count: number, size: number, radius: number, y: number): BufferGeometry[] {
+	return Array.from({ length: count }, (_, i) => {
+		const angle = (i / count) * Math.PI * 2;
+		return ball(size, Math.cos(angle) * radius, y, Math.sin(angle) * radius);
 	});
+}
+
+function king(shape: PieceSet3d['shape']): BufferGeometry {
+	const { body, cross } = KINGS[shape];
+	const depth = cross[0][0];
 	return assemble([
-		lathe([
-			...foot(0.35),
-			[0.2, 0.27],
-			[0.14, 0.45],
-			[0.11, 0.68],
-			[0.205, 0.71],
-			[0.21, 0.735],
-			[0.125, 0.77],
-			[0.13, 0.84],
-			[0.165, 0.94],
-			[0.225, 1.03],
-			[0.18, 1.035],
-			[0.13, 1.05],
-			[0.06, 1.09],
-			...arc(0.055, 1.13, 40, 180, 6)
-		]),
-		...points
+		lathe(body),
+		...cross.map(([w, h, y]) => shade(new BoxGeometry(w, h, depth).translate(0, y, 0)))
 	]);
 }
 
-function king(): BufferGeometry {
-	return assemble([
-		lathe([
-			...foot(0.36),
-			[0.21, 0.28],
-			[0.15, 0.47],
-			[0.12, 0.72],
-			[0.215, 0.75],
-			[0.22, 0.775],
-			[0.135, 0.81],
-			[0.14, 0.88],
-			[0.165, 1.0],
-			[0.18, 1.05],
-			[0.165, 1.08],
-			[0.1, 1.12],
-			[0.045, 1.145],
-			[0, 1.15]
-		]),
-		shade(new BoxGeometry(0.075, 0.27, 0.075).translate(0, 1.265, 0)),
-		shade(new BoxGeometry(0.22, 0.075, 0.075).translate(0, 1.29, 0))
-	]);
+/** A head and neck cut from a slab, in profile and facing left. Out of the
+ * slab it is the same thickness all over; real ones are broad at the chest and
+ * narrow toward the ears and the nose. */
+function carve(head: Shape, depth: number, bevel: number, bevelSegments: number): BufferGeometry {
+	const block = new ExtrudeGeometry(head, {
+		depth,
+		bevelEnabled: true,
+		bevelThickness: bevel,
+		bevelSize: bevel,
+		bevelOffset: -bevel * 0.6,
+		bevelSegments,
+		curveSegments: 10
+	}).translate(0, 0, -depth / 2);
+	const position = block.getAttribute('position');
+	for (let i = 0; i < position.count; i++) {
+		const up = Math.min(1, Math.max(0, position.getY(i) / 0.82));
+		const nose = Math.min(1, Math.max(0, -position.getX(i) / 0.34)) * (up > 0.3 ? 1 : 0);
+		position.setZ(i, position.getZ(i) * (1.35 - 0.6 * up) * (1 - 0.3 * nose));
+	}
+	return shade(block);
 }
 
-function knight(): BufferGeometry {
-	// Head and neck in profile, facing left, standing on the foot.
+function horse(): BufferGeometry[] {
 	const head = new Shape();
 	head.moveTo(0.21, 0);
 	head.bezierCurveTo(0.3, 0.2, 0.27, 0.52, 0.09, 0.7); // the crest of the neck
@@ -213,42 +141,240 @@ function knight(): BufferGeometry {
 	head.quadraticCurveTo(-0.11, 0.385, -0.03, 0.365); // jaw
 	head.bezierCurveTo(-0.06, 0.24, -0.22, 0.2, -0.21, 0); // throat and chest
 	head.closePath();
-
-	const DEPTH = 0.17;
-	const BEVEL = 0.045;
-	const block = new ExtrudeGeometry(head, {
-		depth: DEPTH,
-		bevelEnabled: true,
-		bevelThickness: BEVEL,
-		bevelSize: BEVEL,
-		bevelOffset: -BEVEL * 0.6,
-		bevelSegments: 4,
-		curveSegments: 10
-	}).translate(0, 0, -DEPTH / 2);
-
-	// Cut from a slab it is the same thickness all over. Real ones are broad at
-	// the chest and narrow toward the ears and the nose.
-	const position = block.getAttribute('position');
-	for (let i = 0; i < position.count; i++) {
-		const up = Math.min(1, Math.max(0, position.getY(i) / 0.82));
-		const nose = Math.min(1, Math.max(0, -position.getX(i) / 0.34)) * (up > 0.3 ? 1 : 0);
-		position.setZ(i, position.getZ(i) * (1.35 - 0.6 * up) * (1 - 0.3 * nose));
-	}
-
 	const eyes = [-1, 1].map((side) => ball(0.026, -0.12, 0.555, side * 0.098, 0.2));
-	return assemble([
-		lathe([...foot(0.32), [0.2, 0.2], [0, 0.2]]),
-		shade(block.translate(0, 0.17, 0)),
-		...eyes.map((eye) => eye.translate(0, 0.17, 0))
-	]);
+	return [carve(head, 0.17, 0.045, 4), ...eyes];
 }
 
-const BUILDERS: Record<Role, () => BufferGeometry> = { pawn, rook, knight, bishop, queen, king };
+type Builders = Record<Exclude<Role, 'king'>, () => BufferGeometry>;
+
+const STAUNTON: Builders = {
+	pawn: () =>
+		assemble([
+			lathe([
+				...stauntonFoot(0.29),
+				[0.15, 0.25],
+				[0.11, 0.36],
+				[0.095, 0.46],
+				[0.17, 0.485],
+				[0.175, 0.505],
+				[0.1, 0.535],
+				...arc(0.145, 0.65, 40, 180)
+			])
+		]),
+	rook: () =>
+		assemble([
+			lathe([
+				...stauntonFoot(0.33),
+				[0.21, 0.26],
+				[0.18, 0.38],
+				[0.17, 0.54],
+				[0.18, 0.6],
+				[0.235, 0.63],
+				[0.245, 0.66],
+				[0.245, 0.775],
+				[0.155, 0.775],
+				[0.155, 0.72],
+				[0, 0.72]
+			]),
+			...battlements(6, 0.62, 0.155, 0.245, 0.77, 0.1)
+		]),
+	knight: () =>
+		assemble([
+			lathe([...stauntonFoot(0.32), [0.2, 0.2], [0, 0.2]]),
+			...horse().map((part) => part.translate(0, 0.17, 0))
+		]),
+	bishop: () =>
+		assemble([
+			lathe([
+				...stauntonFoot(0.31),
+				[0.17, 0.26],
+				[0.12, 0.4],
+				[0.095, 0.56],
+				[0.18, 0.59],
+				[0.185, 0.61],
+				[0.105, 0.645],
+				[0.09, 0.66],
+				[0.135, 0.71],
+				[0.155, 0.77],
+				[0.15, 0.83],
+				[0.125, 0.89],
+				[0.085, 0.95],
+				[0.045, 0.99],
+				...arc(0.045, 1.02, 40, 180, 6)
+			]),
+			cut(0.075, 0.86)
+		]),
+	queen: () =>
+		assemble([
+			lathe([
+				...stauntonFoot(0.35),
+				[0.2, 0.27],
+				[0.14, 0.45],
+				[0.11, 0.68],
+				[0.205, 0.71],
+				[0.21, 0.735],
+				[0.125, 0.77],
+				[0.13, 0.84],
+				[0.165, 0.94],
+				[0.225, 1.03],
+				[0.18, 1.035],
+				[0.13, 1.05],
+				[0.06, 1.09],
+				...arc(0.055, 1.13, 40, 180, 6)
+			]),
+			...pearls(9, 0.038, 0.2, 1.035)
+		])
+};
+
+/** Tall and thin, all stem and beads. */
+const SLIM: Builders = {
+	pawn: () =>
+		assemble([
+			lathe([
+				...slimFoot(0.25),
+				[0.075, 0.3],
+				[0.06, 0.45],
+				[0.125, 0.475],
+				[0.13, 0.49],
+				[0.06, 0.52],
+				...arc(0.115, 0.625, 30, 180)
+			])
+		]),
+	rook: () =>
+		assemble([
+			lathe([
+				...slimFoot(0.29),
+				[0.1, 0.32],
+				[0.085, 0.52],
+				[0.13, 0.56],
+				[0.135, 0.58],
+				[0.1, 0.61],
+				[0.19, 0.68],
+				[0.2, 0.71],
+				[0.2, 0.82],
+				[0.135, 0.82],
+				[0.135, 0.76],
+				[0, 0.76]
+			]),
+			...battlements(5, 0.6, 0.135, 0.2, 0.815, 0.095)
+		]),
+	knight: () =>
+		assemble([
+			lathe([...slimFoot(0.29), [0.09, 0.27], [0.17, 0.31], [0.175, 0.33], [0, 0.335]]),
+			...horse().map((part) => part.scale(0.78, 0.86, 0.78).translate(0, 0.3, 0))
+		]),
+	bishop: () =>
+		assemble([
+			lathe([
+				...slimFoot(0.28),
+				[0.09, 0.32],
+				[0.065, 0.6],
+				[0.145, 0.635],
+				[0.15, 0.65],
+				[0.07, 0.69],
+				[0.105, 0.75],
+				[0.12, 0.81],
+				[0.11, 0.89],
+				[0.075, 0.98],
+				[0.035, 1.05],
+				...arc(0.036, 1.08, 40, 180, 6)
+			]),
+			cut(0.06, 0.88, 0.14)
+		]),
+	queen: () =>
+		assemble([
+			lathe([
+				...slimFoot(0.3),
+				[0.095, 0.32],
+				[0.075, 0.5],
+				[0.068, 0.74],
+				[0.16, 0.775],
+				[0.165, 0.795],
+				[0.08, 0.83],
+				[0.115, 0.865],
+				[0.115, 0.88],
+				[0.075, 0.91],
+				[0.1, 1.0],
+				[0.185, 1.1],
+				[0.14, 1.1],
+				[0.05, 1.12],
+				...arc(0.045, 1.16, 40, 180, 6)
+			]),
+			...pearls(7, 0.03, 0.165, 1.105)
+		])
+};
+
+/** Cones, a ball, and as little else as will still tell them apart. */
+const MODERN: Builders = {
+	pawn: () => assemble([lathe([...modernFoot(0.27), [0.085, 0.42], ...arc(0.15, 0.55, 35, 180)])]),
+	rook: () =>
+		assemble([
+			lathe([
+				...modernFoot(0.3),
+				[0.18, 0.5],
+				[0.24, 0.6],
+				[0.24, 0.72],
+				[0.15, 0.72],
+				[0.15, 0.67],
+				[0, 0.67]
+			]),
+			...battlements(4, 0.7, 0.15, 0.24, 0.715, 0.11)
+		]),
+	knight: () => {
+		const head = new Shape();
+		head.moveTo(0.19, 0);
+		head.lineTo(0.21, 0.36);
+		head.lineTo(0.11, 0.66);
+		head.lineTo(0.07, 0.8); // ear
+		head.lineTo(-0.03, 0.68);
+		head.lineTo(-0.32, 0.45); // nose
+		head.lineTo(-0.29, 0.31);
+		head.lineTo(-0.03, 0.34); // jaw
+		head.lineTo(-0.19, 0);
+		head.closePath();
+		return assemble([
+			lathe([...modernFoot(0.3), [0.22, 0.17], [0, 0.17]]),
+			carve(head, 0.2, 0.02, 1).translate(0, 0.15, 0)
+		]);
+	},
+	bishop: () =>
+		assemble([
+			lathe([
+				...modernFoot(0.29),
+				[0.075, 0.6],
+				[0.13, 0.67],
+				[0.15, 0.74],
+				[0.145, 0.8],
+				[0.115, 0.89],
+				[0.06, 0.99],
+				[0.015, 1.05],
+				[0, 1.055]
+			]),
+			cut(0.075, 0.86, 0.17)
+		]),
+	queen: () =>
+		assemble([
+			lathe([...modernFoot(0.32), [0.1, 0.74], [0.225, 1.04], [0.19, 1.04], [0, 0.95]]),
+			ball(0.095, 0, 1.06, 0)
+		])
+};
+
+const SHAPES: Record<PieceSet3d['shape'], Builders> = {
+	staunton: STAUNTON,
+	slim: SLIM,
+	modern: MODERN
+};
 
 export type PieceGeometries = Record<Role, BufferGeometry>;
 
-export function buildPieces(): PieceGeometries {
-	return Object.fromEntries(
-		Object.entries(BUILDERS).map(([role, build]) => [role, build()])
-	) as PieceGeometries;
+export function buildPieces(shape: PieceSet3d['shape']): PieceGeometries {
+	const { pawn, rook, knight, bishop, queen } = SHAPES[shape];
+	return {
+		pawn: pawn(),
+		rook: rook(),
+		knight: knight(),
+		bishop: bishop(),
+		queen: queen(),
+		king: king(shape)
+	};
 }
