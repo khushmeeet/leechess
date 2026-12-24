@@ -3,7 +3,8 @@
 	// set apply to every Board live and persist via boardPrefs.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { BOARD_THEMES, PIECE_SETS, themeSwatch } from '$lib/boardThemes';
+	import { BOARD_THEMES, BOARD_VIEWS, PIECE_SETS, themeSwatch } from '$lib/boardThemes';
+	import { kingOutline, PIECE_SETS_3D } from '$lib/board3d/sets';
 	import { openFriendGame } from '$lib/stores/live.svelte';
 	import { boardPrefs } from '$lib/stores/boardPrefs.svelte';
 	import { displayPrefs } from '$lib/stores/displayPrefs.svelte';
@@ -244,6 +245,34 @@
 				</div>
 
 				<h2 class="mt-4 {HEADING}">Board</h2>
+				<div
+					class="mb-3 flex rounded-xs border border-line bg-paper text-sm"
+					role="group"
+					aria-label="Board view"
+				>
+					{#each BOARD_VIEWS as { id, label } (id)}
+						<button
+							aria-pressed={boardPrefs.view === id}
+							onclick={() => boardPrefs.setView(id)}
+							data-testid="board-view-{id}"
+							class="flex-1 px-2 py-1 first:rounded-l-xs last:rounded-r-xs {boardPrefs.view === id
+								? 'bg-ink font-semibold text-paper'
+								: 'text-muted hover:bg-accent-soft'}"
+						>
+							{label}
+						</button>
+					{/each}
+				</div>
+				{#if boardPrefs.view === '3d' && boardPrefs.no3d}
+					<p class="-mt-1 mb-3 text-[11px] text-err" role="alert" data-testid="no-3d">
+						{#if boardPrefs.no3d === 'undelivered'}
+							The 3D board couldn't be downloaded, so you're seeing the flat one. Reload to try
+							again.
+						{:else}
+							This browser can't draw the 3D board, so you're seeing the flat one.
+						{/if}
+					</p>
+				{/if}
 				<div class="grid grid-cols-4 gap-2">
 					{#each BOARD_THEMES as theme (theme.name)}
 						<button
@@ -268,31 +297,72 @@
 					{/each}
 				</div>
 
-				<!-- Three across stacked, four once there is a column to fill:
-				     seven sets over three rows left one alone on the last, and
-				     that orphan set the middle column's height by itself. -->
+				<!-- Only the sets that change the board in view. The flat ones also
+				     draw what a 3D board leaves flat (captures, the promotion picker,
+				     diagrams), but offered beside it they look like they do nothing. -->
 				<h2 class="mt-4 {HEADING}">Pieces</h2>
-				<div class="grid grid-cols-3 gap-2 lg:grid-cols-4">
-					{#each PIECE_SETS as set (set.id)}
-						<button
-							aria-pressed={boardPrefs.pieceSet === set.id}
-							onclick={() => boardPrefs.setPieceSet(set.id)}
-							class="flex flex-col items-center gap-0.5 rounded-xs border p-2 {boardPrefs.pieceSet ===
-							set.id
-								? 'border-accent bg-accent-soft'
-								: 'border-line hover:border-faint'}"
-						>
-							<img src="/pieces/{set.id}/wN.svg" alt="" class="h-8 w-8" />
-							<span
-								class="text-[10.5px] {boardPrefs.pieceSet === set.id
-									? 'font-semibold text-ink'
-									: 'text-muted'}"
+				{#if boardPrefs.in3d}
+					<div class="grid grid-cols-3 gap-2">
+						{#each PIECE_SETS_3D as set (set.id)}
+							<button
+								aria-pressed={boardPrefs.pieceSet3d === set.id}
+								onclick={() => boardPrefs.setPieceSet3d(set.id)}
+								data-testid="piece-set-3d-{set.id}"
+								class="flex flex-col items-center gap-0.5 rounded-xs border p-2 {boardPrefs.pieceSet3d ===
+								set.id
+									? 'border-accent bg-accent-soft'
+									: 'border-line hover:border-faint'}"
 							>
-								{set.label}
-							</span>
-						</button>
-					{/each}
-				</div>
+								<svg viewBox="-42 -146 128 150" class="h-10 w-9" aria-hidden="true">
+									<path
+										d={kingOutline(set.shape)}
+										transform="translate(44)"
+										fill={set.black.color}
+									/>
+									<path
+										d={kingOutline(set.shape)}
+										fill={set.white.color}
+										stroke={set.black.color}
+										stroke-width="3"
+										paint-order="stroke"
+									/>
+								</svg>
+								<span
+									class="text-[10.5px] {boardPrefs.pieceSet3d === set.id
+										? 'font-semibold text-ink'
+										: 'text-muted'}"
+								>
+									{set.label}
+								</span>
+							</button>
+						{/each}
+					</div>
+				{:else}
+					<!-- Three across stacked, four once there is a column to fill:
+					     seven sets over three rows left one alone on the last, and
+					     that orphan set the middle column's height by itself. -->
+					<div class="grid grid-cols-3 gap-2 lg:grid-cols-4">
+						{#each PIECE_SETS as set (set.id)}
+							<button
+								aria-pressed={boardPrefs.pieceSet === set.id}
+								onclick={() => boardPrefs.setPieceSet(set.id)}
+								class="flex flex-col items-center gap-0.5 rounded-xs border p-2 {boardPrefs.pieceSet ===
+								set.id
+									? 'border-accent bg-accent-soft'
+									: 'border-line hover:border-faint'}"
+							>
+								<img src="/pieces/{set.id}/wN.svg" alt="" class="h-8 w-8" />
+								<span
+									class="text-[10.5px] {boardPrefs.pieceSet === set.id
+										? 'font-semibold text-ink'
+										: 'text-muted'}"
+								>
+									{set.label}
+								</span>
+							</button>
+						{/each}
+					</div>
+				{/if}
 			</div>
 
 			<div class={COLUMN_RULE}></div>

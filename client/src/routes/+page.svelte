@@ -13,6 +13,7 @@
 	import { liveTactic as liveTacticFor, type LiveTactic } from '$lib/liveMotifs';
 	import { gameOutcome, type GameOutcome } from '$lib/result';
 	import { rise } from '$lib/transitions';
+	import { boardPrefs } from '$lib/stores/boardPrefs.svelte';
 	import { displayPrefs, type HintMode } from '$lib/stores/displayPrefs.svelte';
 	import { PlaySession } from '$lib/stores/play.svelte';
 	// Aliased: `session` on this page already means the play session.
@@ -343,6 +344,7 @@
 		{#if resultOutcome}
 			<div
 				class="result-overlay {resultOutcome}"
+				class:on-page={boardPrefs.in3d}
 				data-testid="game-result-overlay"
 				data-outcome={resultOutcome}
 				role="status"
@@ -758,6 +760,12 @@
 		isolation: isolate;
 		pointer-events: none;
 		animation: overlay-in 180ms var(--ease-rise) both;
+	}
+
+	/* The 3D board has the page behind it, not a box to shade in: this fades
+	 * the board into the page instead. */
+	.result-overlay.on-page {
+		background: color-mix(in srgb, var(--color-paper) 62%, transparent);
 	}
 
 	.result-banner {

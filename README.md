@@ -10,7 +10,8 @@ Docs: [product spec](chess-learning-app-product-spec.md) ·
 
 ## Layout
 
-- `client/` — SvelteKit SPA (Svelte 5 + Tailwind 4), chessground board,
+- `client/` — SvelteKit SPA (Svelte 5 + Tailwind 4), chessground board (or a
+  three.js one, Settings → Board → 3D, fetched only when chosen),
   chess.js for legality, stockfish.wasm in a Web Worker for live evals
 - `server/` — FastAPI + SQLite (SQLAlchemy), python-chess as source of truth
   for stored games, native Stockfish for batch analysis

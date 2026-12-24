@@ -1,15 +1,13 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { Chessground } from 'chessground';
-	import type { Api } from 'chessground/api';
+	import { read } from 'chessground/fen';
 	import type { Color, Key } from 'chessground/types';
 	import type { DrawShape } from 'chessground/draw';
-	import 'chessground/assets/chessground.base.css';
-	import '$lib/board.css';
 	import '$lib/pieces.css';
 	import { boardVars } from '$lib/boardThemes';
 	import { readCheck } from '$lib/boardCheck';
+	import { ASPECT, squareOnScreen } from '$lib/board3d/geometry';
 	import { boardPrefs } from '$lib/stores/boardPrefs.svelte';
+	import BoardFlat from './BoardFlat.svelte';
 
 	type PieceColor = 'white' | 'black';
 	type PieceRole = 'queen' | 'rook' | 'bishop' | 'knight' | 'pawn';
@@ -64,8 +62,8 @@
 		onmove
 	}: Props = $props();
 
-	let el: HTMLElement;
-	let api: Api | undefined;
+	/** Bumped to put a held-back pawn back; adds to the parent's own syncKey. */
+	let localSync = $state(0);
 
 	/** A pawn just landed on the last rank: the move is held back until the
 	 * user picks the promotion piece (or cancels, snapping the pawn back). */
@@ -79,9 +77,9 @@
 	] as const;
 
 	function handleMove(orig: Key, dest: Key): void {
-		// chessground has already moved the piece when this fires, so the pawn
-		// itself is found on the destination square
-		const piece = api?.state.pieces.get(dest);
+		// `fen` is still the position the move was made from, so the pawn is
+		// found on the square it left
+		const piece = read(fen).get(orig);
 		if (piece?.role === 'pawn' && (dest[1] === '8' || dest[1] === '1')) {
 			pendingPromotion = { orig, dest, color: piece.color };
 			return;
@@ -97,20 +95,43 @@
 
 	function cancelPromotion(): void {
 		pendingPromotion = null;
-		api?.set(config()); // fen prop never changed — this snaps the pawn back
+		localSync += 1; // fen prop never changed — this snaps the pawn back
+	}
+
+	const in3d = $derived(boardPrefs.in3d);
+
+	/** three.js is bigger than all the rest of the app's code, so it is only
+	 * ever fetched by someone who asked for this board. If it cannot be, the
+	 * flat one is still a board — but it has to be the flat one all through,
+	 * box and picker included, which is what saying so in the prefs does. */
+	async function load3d() {
+		try {
+			return (await import('./Board3D.svelte')).default;
+		} catch {
+			boardPrefs.no3d = 'undelivered';
+		}
 	}
 
 	// picker geometry: the column sits on the destination file, growing from
 	// the promotion square's edge of the board toward the middle
-	const promotionLeftPct = $derived.by(() => {
-		if (!pendingPromotion) return 0;
-		const file = pendingPromotion.dest.charCodeAt(0) - 97; // a → 0
-		return (orientation === 'white' ? file : 7 - file) * 12.5;
-	});
 	const promotionFromTop = $derived.by(() => {
 		if (!pendingPromotion) return true;
 		const rank = Number(pendingPromotion.dest[1]);
 		return (orientation === 'white' ? 9 - rank : rank) === 1;
+	});
+
+	const promotionPlace = $derived.by(() => {
+		if (!pendingPromotion) return '';
+		const { dest } = pendingPromotion;
+		if (in3d) {
+			// in perspective the file is not a column of the box, and the last
+			// rank is not at its edge
+			const { center, top, bottom } = squareOnScreen(dest, orientation);
+			const edge = promotionFromTop ? `top: ${top * 100}%` : `bottom: ${(1 - bottom) * 100}%`;
+			return `left: ${center.x * 100 - 6.25}%; ${edge}`;
+		}
+		const file = dest.charCodeAt(0) - 97; // a → 0
+		return `left: ${(orientation === 'white' ? file : 7 - file) * 12.5}%`;
 	});
 
 	const eliminated = $derived.by((): Record<PieceColor, PieceRole[]> => {
@@ -151,61 +172,6 @@
 		return `${color === 'white' ? 'White' : 'Black'} eliminated pieces: ${pieces.length ? pieces.join(', ') : 'none'}`;
 	}
 
-	function config() {
-		return {
-			fen,
-			turnColor,
-			lastMove,
-			// always present, never omitted: chessground only clears a previous
-			// check when the key is there, so leaving it out on the move that
-			// escapes would strand the stain on the board
-			check: check?.color,
-			orientation,
-			viewOnly,
-			movable: {
-				free: false,
-				color: movableColor,
-				dests: dests ?? new Map(),
-				showDests: true
-			}
-		};
-	}
-
-	onMount(() => {
-		// chessground is imperative, not component-driven: instantiate once,
-		// then push state changes into it via api.set() (see $effect below).
-		api = Chessground(el, {
-			...config(),
-			events: { move: (orig, dest) => handleMove(orig, dest) }
-		});
-		api.setAutoShapes(autoShapes);
-
-		// chessground memoizes the board's viewport rectangle and only discards
-		// it on document scroll, window resize, or its own element resizing
-		// (see its events.ts). Content appearing ABOVE the board — a banner, a
-		// status row — moves the board without any of those, and every click
-		// then resolves to the square it used to be over. Nothing about that
-		// fails visibly: the piece highlights, the move is quietly illegal.
-		//
-		// Watching the document's height catches it, because anything growing
-		// or vanishing above the board changes it. clear() alone is the whole
-		// fix — the rectangle is recomputed on next use, which is what
-		// chessground's own scroll handler relies on.
-		const layoutShifted = new ResizeObserver(() => api?.state.dom.bounds.clear());
-		layoutShifted.observe(document.body);
-
-		return () => {
-			layoutShifted.disconnect();
-			api?.destroy();
-		};
-	});
-
-	$effect(() => {
-		void syncKey;
-		api?.set(config());
-		api?.setAutoShapes(autoShapes);
-	});
-
 	$effect(() => {
 		// the position changed under an open picker — its held-back move no
 		// longer applies to the board
@@ -230,18 +196,52 @@
 	</div>
 {/snippet}
 
-<!-- Outer div owns the user's board prefs; chessground mutates the inner
-     element's classes, so Svelte must never re-render attributes on it.
-     data-check is what tells the stain on the king's square (board.css) how
-     bad it is — chessground marks the square, but knows only "in check". -->
+<!-- Outer div owns the user's board prefs, for whichever board is drawn and the
+     captured rows around it. data-check is what tells the stain on the king's
+     square (board.css) how bad it is — chessground marks the square, but knows
+     only "in check". -->
 <div
 	class="pieces-{boardPrefs.pieceSet} w-full"
 	style={boardVars(boardPrefs.theme)}
 	data-check={check && (check.mate ? 'mate' : 'check')}
 >
 	{@render eliminatedRow(topColor)}
-	<div class="relative aspect-square w-full">
-		<div bind:this={el} class="h-full w-full"></div>
+	<div class="relative w-full" class:in3d style="aspect-ratio: {in3d ? ASPECT : 1}">
+		{#if in3d}
+			<!-- while it loads, its place is held by the box around it -->
+			{#await load3d() then Board3D}
+				{#if Board3D}
+					<Board3D
+						{fen}
+						{turnColor}
+						{dests}
+						{lastMove}
+						{movableColor}
+						{orientation}
+						{viewOnly}
+						{autoShapes}
+						{check}
+						syncKey={syncKey + localSync}
+						onmove={handleMove}
+						onunsupported={() => (boardPrefs.no3d = 'unsupported')}
+					/>
+				{/if}
+			{/await}
+		{:else}
+			<BoardFlat
+				{fen}
+				{turnColor}
+				{dests}
+				{lastMove}
+				{movableColor}
+				{orientation}
+				{viewOnly}
+				{autoShapes}
+				{check}
+				syncKey={syncKey + localSync}
+				onmove={handleMove}
+			/>
+		{/if}
 		{#if pendingPromotion}
 			<div
 				class="promo-backdrop"
@@ -252,7 +252,7 @@
 			<div
 				class="promo-column"
 				class:from-bottom={!promotionFromTop}
-				style="left: {promotionLeftPct}%"
+				style={promotionPlace}
 				data-testid="promotion-picker"
 				role="dialog"
 				aria-label="Choose promotion piece"
@@ -332,6 +332,12 @@
 		z-index: 10;
 		background: rgb(0 0 0 / 30%);
 		transition: opacity 140ms var(--ease-rise);
+	}
+
+	/* The 3D board does not fill its box, and a shade over the box would draw
+	 * one round it. Veiled in the page's own colour, only the board recedes. */
+	.in3d .promo-backdrop {
+		background: color-mix(in srgb, var(--color-paper) 55%, transparent);
 	}
 
 	/* Grows off the edge the pawn is promoting on. The column is already
