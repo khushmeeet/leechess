@@ -19,10 +19,11 @@ class BoardPrefs {
 	themeName = $state<string>('walnut');
 	pieceSet = $state<PieceSetId>('merida');
 	view = $state<BoardView>('flat');
-	/** This browser would not draw the 3D board, so boards stay flat whatever
+	/** Why the 3D board could not be drawn, if it could not: there is no WebGL,
+	 * or the code for it would not download. Boards stay flat meanwhile, whatever
 	 * `view` says. Found out by trying, and never saved: it is a fact about the
 	 * browser today, not something the user chose. */
-	no3d = $state(false);
+	no3d = $state<'unsupported' | 'undelivered' | null>(null);
 
 	constructor() {
 		if (!browser) return;
@@ -52,7 +53,7 @@ class BoardPrefs {
 
 	setView(view: BoardView) {
 		this.view = view;
-		this.no3d = false; // asking again is a reason to try again
+		this.no3d = null; // asking again is a reason to try again
 		if (browser) localStorage.setItem(VIEW_KEY, view);
 	}
 

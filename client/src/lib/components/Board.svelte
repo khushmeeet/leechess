@@ -100,6 +100,18 @@
 
 	const in3d = $derived(boardPrefs.in3d);
 
+	/** three.js is bigger than all the rest of the app's code, so it is only
+	 * ever fetched by someone who asked for this board. If it cannot be, the
+	 * flat one is still a board — but it has to be the flat one all through,
+	 * box and picker included, which is what saying so in the prefs does. */
+	async function load3d() {
+		try {
+			return (await import('./Board3D.svelte')).default;
+		} catch {
+			boardPrefs.no3d = 'undelivered';
+		}
+	}
+
 	// picker geometry: the column sits on the destination file, growing from
 	// the promotion square's edge of the board toward the middle
 	const promotionFromTop = $derived.by(() => {
@@ -184,22 +196,6 @@
 	</div>
 {/snippet}
 
-{#snippet flat()}
-	<BoardFlat
-		{fen}
-		{turnColor}
-		{dests}
-		{lastMove}
-		{movableColor}
-		{orientation}
-		{viewOnly}
-		{autoShapes}
-		{check}
-		syncKey={syncKey + localSync}
-		onmove={handleMove}
-	/>
-{/snippet}
-
 <!-- Outer div owns the user's board prefs, for whichever board is drawn and the
      captured rows around it. data-check is what tells the stain on the king's
      square (board.css) how bad it is — chessground marks the square, but knows
@@ -212,31 +208,39 @@
 	{@render eliminatedRow(topColor)}
 	<div class="relative w-full" class:in3d style="aspect-ratio: {in3d ? ASPECT : 1}">
 		{#if in3d}
-			<!-- three.js is bigger than all the rest of the app's code, so it
-			     is only ever fetched by someone who asked for this board. If it
-			     cannot be fetched the flat one is still a board. -->
-			{#await import('./Board3D.svelte')}
-				<!-- its place is held by the box around it -->
-			{:then { default: Board3D }}
-				<Board3D
-					{fen}
-					{turnColor}
-					{dests}
-					{lastMove}
-					{movableColor}
-					{orientation}
-					{viewOnly}
-					{autoShapes}
-					{check}
-					syncKey={syncKey + localSync}
-					onmove={handleMove}
-					onunsupported={() => (boardPrefs.no3d = true)}
-				/>
-			{:catch}
-				{@render flat()}
+			<!-- while it loads, its place is held by the box around it -->
+			{#await load3d() then Board3D}
+				{#if Board3D}
+					<Board3D
+						{fen}
+						{turnColor}
+						{dests}
+						{lastMove}
+						{movableColor}
+						{orientation}
+						{viewOnly}
+						{autoShapes}
+						{check}
+						syncKey={syncKey + localSync}
+						onmove={handleMove}
+						onunsupported={() => (boardPrefs.no3d = 'unsupported')}
+					/>
+				{/if}
 			{/await}
 		{:else}
-			{@render flat()}
+			<BoardFlat
+				{fen}
+				{turnColor}
+				{dests}
+				{lastMove}
+				{movableColor}
+				{orientation}
+				{viewOnly}
+				{autoShapes}
+				{check}
+				syncKey={syncKey + localSync}
+				onmove={handleMove}
+			/>
 		{/if}
 		{#if pendingPromotion}
 			<div

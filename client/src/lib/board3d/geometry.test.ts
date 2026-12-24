@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Color, Key } from 'chessground/types';
 import {
 	BOARD_HALF,
+	carry,
 	project,
 	resolvePress,
 	squareOnScreen,
@@ -87,5 +88,32 @@ describe('which square a press means', () => {
 
 	it('looks past a piece that nothing can be done with', () => {
 		expect(press('d6', 'd5', { off: 0.4, dests: ['d6'] })).toBe('d6');
+	});
+});
+
+describe('where a dragged piece stands', () => {
+	const home = { x: 0, z: 0 };
+	/** Held by the head: over the square behind. */
+	const grab = { x: 0, z: -0.8 };
+
+	it('has not moved until the pointer has', () => {
+		expect(carry(home, grab, grab)).toEqual(home);
+	});
+
+	it('is still on its own square after a slip', () => {
+		for (const [dx, dz] of [
+			[0, -0.15],
+			[0.15, 0],
+			[-0.1, 0.1]
+		]) {
+			const { x, z } = carry(home, grab, { x: grab.x + dx, z: grab.z + dz });
+			expect(Math.abs(x)).toBeLessThan(0.5);
+			expect(Math.abs(z)).toBeLessThan(0.5);
+		}
+	});
+
+	it('is under the pointer once it has gone a square', () => {
+		expect(carry(home, grab, { x: 0, z: -3 })).toEqual({ x: 0, z: -3 });
+		expect(carry(home, grab, { x: 2, z: -0.8 })).toEqual({ x: 2, z: -0.8 });
 	});
 });

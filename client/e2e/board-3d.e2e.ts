@@ -1,6 +1,6 @@
 import type { Key } from 'chessground/types';
 import type { Page } from '@playwright/test';
-import { squareOnScreen } from '../src/lib/board3d/geometry';
+import { project, squareOnScreen, squareToWorld } from '../src/lib/board3d/geometry';
 import { expect, test } from './fixtures';
 import { consoleErrors, restoreActiveGame, waitForEngineReady } from './helpers';
 
@@ -149,4 +149,136 @@ test('without WebGL the board stays flat, and Settings says why', async ({ page 
 	await expect(page.locator('cg-board')).toBeVisible();
 	await page.getByTestId('settings-button').click();
 	await expect(page.getByTestId('no-3d')).toBeVisible();
+});
+
+test('a shaky click on the top of a piece does not move it', async ({ page }) => {
+	await chooses3d(page);
+	await restoreActiveGame(page, { moves: ['a2a4', 'a7a5'] });
+	await page.goto('/');
+	await drawn(page);
+	const before = await fen(page);
+
+	// The rook's rim is drawn over a2, which is empty and legal for it.
+	await board(page).scrollIntoViewIfNeeded();
+	const box = (await board(page).boundingBox())!;
+	const { x, z } = squareToWorld('a1', 'white');
+	const rim = project(x, 0.8, z - 0.2);
+	const at = { x: box.x + rim.x * box.width, y: box.y + rim.y * box.height };
+	await page.mouse.move(at.x, at.y);
+	await page.mouse.down();
+	await page.mouse.move(at.x, at.y - 6, { steps: 3 });
+	await page.mouse.up();
+	await page.waitForTimeout(300);
+	expect(await fen(page)).toBe(before);
+
+	// Held by the same place, it still goes where it is really taken.
+	const to = await squarePoint(page, 'a3');
+	await page.mouse.move(at.x, at.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+	await expect.poll(() => fen(page)).toMatch(/\/R7\/1PPPPPPP\/1NBQKBNR /);
+});
+
+test('a press the board was not told the end of is dropped', async ({ page }) => {
+	await chooses3d(page);
+	await page.goto('/');
+	await drawn(page);
+	const before = await fen(page);
+
+	// What a context menu does: the button goes down here and up somewhere else.
+	const from = await squarePoint(page, 'e2');
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.evaluate(() =>
+		window.addEventListener('pointerup', (event) => event.stopImmediatePropagation(), {
+			capture: true,
+			once: true
+		})
+	);
+	await page.mouse.up();
+	await press(page, 'e4');
+	await page.waitForTimeout(300);
+	expect(await fen(page)).toBe(before);
+
+	// ...and the menu does not open over the board to begin with, nor does the
+	// Mac's way of asking for it pick a piece up.
+	const opened = await board(page)
+		.locator('canvas')
+		.evaluate((canvas) =>
+			canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+		);
+	expect(opened).toBe(false);
+	await page.keyboard.down('Control');
+	await press(page, 'e2');
+	await page.keyboard.up('Control');
+	await press(page, 'e4');
+	await page.waitForTimeout(300);
+	expect(await fen(page)).toBe(before);
+});
+
+test('a resize never shows an empty board', async ({ page }) => {
+	await chooses3d(page);
+	await page.goto('/');
+	await drawn(page);
+	await page.waitForTimeout(500);
+
+	// Registered after the board's own observer, so it runs after it and before
+	// the browser paints: what it reads is what the player would have seen.
+	const seen = await board(page).evaluate(
+		(element) =>
+			new Promise<number>((resolve) => {
+				let first = true;
+				new ResizeObserver(() => {
+					if (first) {
+						first = false; // the report every observer makes on starting
+						element.style.width = '80%';
+						return;
+					}
+					const copy = document.createElement('canvas').getContext('2d')!;
+					const canvas = element.querySelector('canvas')!;
+					copy.drawImage(canvas, canvas.width / 2, canvas.height / 2, 1, 1, 0, 0, 1, 1);
+					resolve(copy.getImageData(0, 0, 1, 1).data[3]);
+				}).observe(element.querySelector('canvas')!);
+			})
+	);
+	expect(seen).toBe(255);
+});
+
+test('if the 3D code cannot be fetched, the flat board is a proper one', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.locator('cg-board')).toBeVisible();
+	await page.route('**/_app/immutable/**/*.js', (route) => route.abort());
+	await page.getByTestId('settings-button').click();
+	await page.getByTestId('board-view-3d').click();
+
+	await expect(page.getByTestId('no-3d')).toContainText('downloaded');
+	const box = (await page.locator('cg-board').boundingBox())!;
+	expect(Math.abs(box.width - box.height)).toBeLessThan(2);
+});
+
+test.describe('by touch', () => {
+	test.use({ hasTouch: true });
+
+	test('the tap that promotes does not also choose the piece', async ({ page }) => {
+		await chooses3d(page);
+		await restoreActiveGame(page, {
+			moves: ['h2h4', 'g7g5', 'h4g5', 'h7h6', 'g5h6', 'f8g7', 'h6g7', 'a7a6']
+		});
+		await page.goto('/');
+		await drawn(page);
+		const before = await fen(page);
+
+		for (const square of ['g7', 'h8'] as const) {
+			const { x, y } = await squarePoint(page, square);
+			await page.touchscreen.tap(x, y);
+		}
+		// long enough for the click a browser makes out of a tap to have landed
+		await page.waitForTimeout(500);
+		await expect(page.getByTestId('promotion-picker')).toBeVisible();
+		expect(await fen(page)).toBe(before);
+
+		await page.getByTestId('promote-knight').tap();
+		await expect.poll(() => fen(page)).toMatch(/^[^/]*N\//);
+	});
 });

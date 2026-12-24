@@ -264,7 +264,12 @@
 				</div>
 				{#if boardPrefs.view === '3d' && boardPrefs.no3d}
 					<p class="-mt-1 mb-3 text-[11px] text-err" role="alert" data-testid="no-3d">
-						This browser can't draw the 3D board, so you're seeing the flat one.
+						{#if boardPrefs.no3d === 'undelivered'}
+							The 3D board couldn't be downloaded, so you're seeing the flat one. Reload to try
+							again.
+						{:else}
+							This browser can't draw the 3D board, so you're seeing the flat one.
+						{/if}
 					</p>
 				{/if}
 				<div class="grid grid-cols-4 gap-2">

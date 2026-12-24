@@ -23,8 +23,8 @@ screen that has a full-size one. The eight palettes apply to both.
   the promotion picker, reading check off the FEN — and hands the same props to `BoardFlat`
   (chessground, unchanged) or `Board3D` (`lib/board3d/`). No screen knows which one it has.
 - **three.js is a dynamic import**, so nobody on the flat board downloads it. If the chunk will
-  not load or there is no WebGL, the flat board is drawn instead; Settings says so in the
-  second case.
+  not load or there is no WebGL, the flat board is drawn instead, and
+  Settings says which.
 - **The camera is fixed, and its maths is ours** (`board3d/geometry.ts`, no three.js). The
   promotion picker and the e2e specs both need to know where a square is on screen, and
   neither should have to load a renderer to ask.

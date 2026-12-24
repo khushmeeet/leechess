@@ -45,6 +45,7 @@ import {
 	BOARD_HALF,
 	CAMERA,
 	CAMERA_POSITION,
+	carry,
 	resolvePress,
 	squareToWorld,
 	unproject,
@@ -99,6 +100,8 @@ interface Press {
 	key: Key;
 	startX: number;
 	startY: number;
+	/** The point on the board's surface under the pointer when it went down. */
+	grab: { x: number; z: number };
 	threshold: number;
 	/** The piece was already selected, so letting go without moving drops it. */
 	wasSelected: boolean;
@@ -131,6 +134,8 @@ export class BoardScene {
 	private selected: Key | undefined;
 	private hovered: Key | undefined;
 	private press: Press | undefined;
+	/** The pointer that last went down did something, so it was not a scroll. */
+	private pressUsed = false;
 	/** A move has been handed over and the answer to it has not come back. */
 	private awaiting = false;
 
@@ -243,7 +248,9 @@ export class BoardScene {
 		this.renderer.setSize(width, height, false);
 		this.camera.aspect = width / height;
 		this.camera.updateProjectionMatrix();
-		this.draw();
+		// Now, not next frame: sizing a canvas empties it, and the browser is
+		// about to paint.
+		this.paint();
 	}
 
 	setLook(theme: BoardTheme, orientation: Color) {
@@ -419,19 +426,26 @@ export class BoardScene {
 		canvas.addEventListener(
 			'touchstart',
 			(event) => {
-				const touch = event.touches[0];
-				if (!event.cancelable || event.touches.length > 1 || !this.canMove()) return;
-				const key = this.squareAt(touch);
-				if (this.press || this.selected || (key && this.isMovable(key))) event.preventDefault();
+				// pointerdown has been and gone by now, and taken the move if there
+				// was one — so ask what it did, not what could still be done. The
+				// click this also prevents would land on the promotion picker that
+				// the move has just put under the finger.
+				if (event.touches.length === 1 && this.pressUsed) event.preventDefault();
 			},
 			{ ...options, passive: false }
 		);
+		// as chessground does: a menu over the board swallows the end of a press
+		canvas.addEventListener('contextmenu', (event) => event.preventDefault(), options);
 	}
 
 	private onDown(event: PointerEvent) {
-		if (event.button !== 0 || !event.isPrimary || !this.canMove()) return;
+		if (!event.isPrimary) return;
+		this.pressUsed = false;
+		// Ctrl and the main button is how a Mac asks for a menu
+		if (event.button !== 0 || event.ctrlKey || !this.canMove()) return;
 		const key = this.squareAt(event);
 		if (key && this.selected && this.destsOf(this.selected).includes(key)) {
+			this.pressUsed = true;
 			this.play(this.selected, key, true);
 			return;
 		}
@@ -439,11 +453,13 @@ export class BoardScene {
 			this.select(undefined);
 			return;
 		}
+		this.pressUsed = true;
 		this.press = {
 			id: event.pointerId,
 			key,
 			startX: event.clientX,
 			startY: event.clientY,
+			grab: unproject(this.pointAt(event)),
 			threshold: event.pointerType === 'mouse' ? DRAG_PX.mouse : DRAG_PX.touch,
 			wasSelected: this.selected === key,
 			dragging: false
@@ -463,6 +479,12 @@ export class BoardScene {
 			return;
 		}
 		if (event.pointerId !== press.id) return;
+		if (!event.buttons) {
+			// let go of somewhere we did not hear about
+			this.release();
+			this.select(undefined);
+			return;
+		}
 		if (!press.dragging) {
 			const moved = Math.hypot(event.clientX - press.startX, event.clientY - press.startY);
 			if (moved < press.threshold) return;
@@ -471,9 +493,9 @@ export class BoardScene {
 		}
 		const man = this.men.get(press.key);
 		if (!man) return;
-		// Carried, the piece stands where the pointer is: once it is in the air
-		// the only square that matters is the one it would come down on.
-		const { x, z } = unproject(this.pointAt(event));
+		// Once it is in the air the only square that matters is the one it would
+		// come down on.
+		const { x, z } = this.carried(press, event);
 		const limit = BOARD_HALF - 0.1;
 		this.tweens.delete(man.mesh);
 		man.mesh.position.set(
@@ -494,7 +516,7 @@ export class BoardScene {
 			if (press.wasSelected) this.select(undefined);
 			return;
 		}
-		const { x, z } = unproject(this.pointAt(event));
+		const { x, z } = this.carried(press, event);
 		const dest = worldToSquare(x, z, this.orientation);
 		if (dest && this.destsOf(press.key).includes(dest)) {
 			this.press = undefined;
@@ -503,6 +525,11 @@ export class BoardScene {
 		}
 		this.release();
 		if (dest !== press.key) this.select(undefined);
+	}
+
+	private carried(press: Press, event: PointerEvent) {
+		const home = squareToWorld(press.key, this.orientation);
+		return carry(home, press.grab, unproject(this.pointAt(event)));
 	}
 
 	/** Let go of whatever is held, back onto its own square. */
@@ -703,16 +730,20 @@ export class BoardScene {
 		if (this.frame) return;
 		this.frame = requestAnimationFrame(() => {
 			this.frame = 0;
-			const now = performance.now();
-			for (const [owner, { start, duration, step, done }] of [...this.tweens]) {
-				const t = Math.min(1, Math.max(0, (now - start) / duration));
-				step(1 - (1 - t) ** 3);
-				if (t < 1) continue;
-				this.tweens.delete(owner);
-				done?.();
-			}
-			this.renderer.render(this.scene, this.camera);
-			if (this.tweens.size) this.draw();
+			this.paint();
 		});
+	}
+
+	private paint() {
+		const now = performance.now();
+		for (const [owner, { start, duration, step, done }] of [...this.tweens]) {
+			const t = Math.min(1, Math.max(0, (now - start) / duration));
+			step(1 - (1 - t) ** 3);
+			if (t < 1) continue;
+			this.tweens.delete(owner);
+			done?.();
+		}
+		this.renderer.render(this.scene, this.camera);
+		if (this.tweens.size) this.draw();
 	}
 }

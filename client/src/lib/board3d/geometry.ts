@@ -101,6 +101,26 @@ export function squareOnScreen(
 	};
 }
 
+/** Where a piece being dragged stands, given where it was taken hold of.
+ *
+ * Held by the head, a piece is held by a point that lies over the square
+ * behind it, and standing it straight under the pointer would jump it there
+ * before the hand had moved. So it starts from its own square and catches up
+ * with the pointer over the first square's worth of travel: a click that
+ * slips goes nowhere, and a real move ends where the pointer does. */
+export function carry(
+	home: { x: number; z: number },
+	grab: { x: number; z: number },
+	pointer: { x: number; z: number }
+): { x: number; z: number } {
+	const travelled = Math.hypot(pointer.x - grab.x, pointer.z - grab.z);
+	const lag = Math.max(0, 1 - travelled);
+	return {
+		x: pointer.x + (home.x - grab.x) * lag,
+		z: pointer.z + (home.z - grab.z) * lag
+	};
+}
+
 /** How near the middle of a legal square a press has to be for the square to
  * win over a piece standing in front of it. */
 const CENTRE = 0.3;
