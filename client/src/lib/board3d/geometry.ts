@@ -1,0 +1,132 @@
+/** Where things are on the 3D board, and where they land on screen.
+ *
+ * Kept free of three.js on purpose. The camera never moves, so the whole
+ * projection is a few lines of trigonometry — and written out here, the
+ * promotion picker can stand on the right square and the tests can click one
+ * without either of them loading a renderer.
+ *
+ * World units are squares: the board is 8×8 centred on the origin, y is up,
+ * and +z comes toward the player. Orientation is handled by where a square is
+ * *put*, not by walking the camera round to the other side, so the light and
+ * the shadows fall the same way whichever colour you play. */
+
+import type { Color, Key } from 'chessground/types';
+
+/** Half the slab's width: four squares and the frame around them. */
+export const BOARD_HALF = 4.55;
+
+/** Steep enough that a king's crown stops short of the middle of the square
+ * behind it, shallow enough that the pieces still stand up. */
+export const CAMERA = {
+	fov: 26,
+	elevation: (59 * Math.PI) / 180,
+	distance: 22.9,
+	/** The point looked at, a little nearer than the middle: perspective gives
+	 * the near ranks more of the picture, and this evens up the margins. */
+	target: { y: 0, z: 0.28 }
+};
+
+const SIN = Math.sin(CAMERA.elevation);
+const COS = Math.cos(CAMERA.elevation);
+const TAN = Math.tan((CAMERA.fov * Math.PI) / 360);
+
+export const CAMERA_POSITION = {
+	x: 0,
+	y: CAMERA.target.y + CAMERA.distance * SIN,
+	z: CAMERA.target.z + CAMERA.distance * COS
+};
+
+/** A point on the canvas as fractions of its size, from the top left. */
+export interface ScreenPoint {
+	x: number;
+	y: number;
+}
+
+/** Centre of a square on the board's surface. */
+export function squareToWorld(key: Key, orientation: Color): { x: number; z: number } {
+	const file = key.charCodeAt(0) - 97;
+	const rank = Number(key[1]) - 1;
+	return orientation === 'white'
+		? { x: file - 3.5, z: 3.5 - rank }
+		: { x: 3.5 - file, z: rank - 3.5 };
+}
+
+/** The square under a point on the board's surface, if it is on one. */
+export function worldToSquare(x: number, z: number, orientation: Color): Key | undefined {
+	const col = Math.floor(x + 4);
+	const row = Math.floor(z + 4);
+	if (col < 0 || col > 7 || row < 0 || row > 7) return undefined;
+	const file = orientation === 'white' ? col : 7 - col;
+	const rank = orientation === 'white' ? 8 - row : row + 1;
+	return `${String.fromCharCode(97 + file)}${rank}` as Key;
+}
+
+export function project(x: number, y: number, z: number): ScreenPoint {
+	const dy = y - CAMERA_POSITION.y;
+	const dz = z - CAMERA_POSITION.z;
+	const depth = -dy * SIN - dz * COS;
+	const up = dy * COS - dz * SIN;
+	return { x: 0.5 + x / (2 * depth * TAN), y: 0.5 - up / (2 * depth * TAN) };
+}
+
+/** Where a point on the canvas meets the board's surface. The camera looks
+ * down at every pixel of it, so there is always an answer. */
+export function unproject(point: ScreenPoint): { x: number; z: number } {
+	const across = (2 * point.x - 1) * TAN;
+	const up = (1 - 2 * point.y) * TAN;
+	const dirY = -SIN + up * COS;
+	const dirZ = -COS - up * SIN;
+	const t = -CAMERA_POSITION.y / dirY;
+	return { x: across * t, z: CAMERA_POSITION.z + dirZ * t };
+}
+
+/** The far and near edges of a square, and its middle, on the canvas. */
+export function squareOnScreen(
+	key: Key,
+	orientation: Color
+): { center: ScreenPoint; top: number; bottom: number } {
+	const { x, z } = squareToWorld(key, orientation);
+	return {
+		center: project(x, 0, z),
+		top: project(x, 0, z - 0.5).y,
+		bottom: project(x, 0, z + 0.5).y
+	};
+}
+
+/** How near the middle of a legal square a press has to be for the square to
+ * win over a piece standing in front of it. */
+const CENTRE = 0.3;
+
+export interface PressTarget {
+	/** Where the press meets the board's surface. */
+	surface: { x: number; z: number };
+	/** The square of the piece drawn under the press, if there is one. */
+	piece: Key | undefined;
+	orientation: Color;
+	/** Legal destinations of the selected piece, if one is selected. */
+	dests?: readonly Key[];
+	/** Whether the piece on a square is the player's to pick up. */
+	isMovable: (key: Key) => boolean;
+}
+
+/** Which square a press means.
+ *
+ * On a flat board that is just the square under it. Here a piece leans over
+ * the square behind its own, so one pixel can belong to two squares: the head
+ * of the pawn on e2, and the surface of e3. People press the thing they can
+ * see, so the piece wins — unless what it covers is a square the selected
+ * piece can go to and the press is on the middle of it, where the marker is. */
+export function resolvePress(press: PressTarget): Key | undefined {
+	const { surface, piece, orientation, dests, isMovable } = press;
+	const square = worldToSquare(surface.x, surface.z, orientation);
+	if (!piece || piece === square) return square;
+
+	const squareIsLegal = square !== undefined && dests?.includes(square);
+	if (squareIsLegal) {
+		const middle = squareToWorld(square, orientation);
+		if (Math.hypot(surface.x - middle.x, surface.z - middle.z) < CENTRE) return square;
+	}
+	if (dests?.includes(piece) || isMovable(piece)) return piece;
+	// a piece that can be neither taken nor picked up is only in the way
+	return square;
+}

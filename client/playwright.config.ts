@@ -31,7 +31,10 @@ export default defineConfig({
 		// That is what made "the game continues where it left off" unable to
 		// play Ng1-f3 after a reload. Specs that care about narrow layouts set
 		// their own viewport.
-		viewport: { width: 1280, height: 900 }
+		viewport: { width: 1280, height: 900 },
+		// The 3D board needs WebGL, and a CI machine has no GPU: this lets
+		// Chromium draw it in software rather than refuse.
+		launchOptions: { args: ['--enable-unsafe-swiftshader'] }
 	},
 	webServer: [
 		{

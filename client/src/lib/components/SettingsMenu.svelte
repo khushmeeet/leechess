@@ -3,7 +3,7 @@
 	// set apply to every Board live and persist via boardPrefs.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { BOARD_THEMES, PIECE_SETS, themeSwatch } from '$lib/boardThemes';
+	import { BOARD_THEMES, BOARD_VIEWS, PIECE_SETS, themeSwatch } from '$lib/boardThemes';
 	import { openFriendGame } from '$lib/stores/live.svelte';
 	import { boardPrefs } from '$lib/stores/boardPrefs.svelte';
 	import { displayPrefs } from '$lib/stores/displayPrefs.svelte';
@@ -244,6 +244,29 @@
 				</div>
 
 				<h2 class="mt-4 {HEADING}">Board</h2>
+				<div
+					class="mb-3 flex rounded-xs border border-line bg-paper text-sm"
+					role="group"
+					aria-label="Board view"
+				>
+					{#each BOARD_VIEWS as { id, label } (id)}
+						<button
+							aria-pressed={boardPrefs.view === id}
+							onclick={() => boardPrefs.setView(id)}
+							data-testid="board-view-{id}"
+							class="flex-1 px-2 py-1 first:rounded-l-xs last:rounded-r-xs {boardPrefs.view === id
+								? 'bg-ink font-semibold text-paper'
+								: 'text-muted hover:bg-accent-soft'}"
+						>
+							{label}
+						</button>
+					{/each}
+				</div>
+				{#if boardPrefs.view === '3d' && boardPrefs.no3d}
+					<p class="-mt-1 mb-3 text-[11px] text-err" role="alert" data-testid="no-3d">
+						This browser can't draw the 3D board, so you're seeing the flat one.
+					</p>
+				{/if}
 				<div class="grid grid-cols-4 gap-2">
 					{#each BOARD_THEMES as theme (theme.name)}
 						<button
@@ -272,6 +295,11 @@
 				     seven sets over three rows left one alone on the last, and
 				     that orphan set the middle column's height by itself. -->
 				<h2 class="mt-4 {HEADING}">Pieces</h2>
+				{#if boardPrefs.view === '3d'}
+					<p class="-mt-1 mb-2 text-[11px] text-muted">
+						The 3D board has its own pieces. These still draw captures and diagrams.
+					</p>
+				{/if}
 				<div class="grid grid-cols-3 gap-2 lg:grid-cols-4">
 					{#each PIECE_SETS as set (set.id)}
 						<button

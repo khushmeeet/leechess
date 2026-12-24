@@ -36,6 +36,16 @@ export const PIECE_SETS = [
 	{ id: 'leipzig', label: 'Leipzig' }
 ] as const;
 
+/** How the board is drawn. The palette applies to either; the 3D board brings
+ * its own men (lib/board3d), so there the piece set is left to the captured
+ * rows, the promotion picker and the small diagrams. */
+export const BOARD_VIEWS = [
+	{ id: 'flat', label: 'Flat' },
+	{ id: '3d', label: '3D' }
+] as const;
+
+export type BoardView = (typeof BOARD_VIEWS)[number]['id'];
+
 export type PieceSetId = (typeof PIECE_SETS)[number]['id'];
 
 /** Diagonal rules for a hatched theme, as a repeating gradient. Sized in

@@ -1,8 +1,16 @@
 import { browser } from '$app/environment';
-import { BOARD_THEMES, PIECE_SETS, type BoardTheme, type PieceSetId } from '$lib/boardThemes';
+import {
+	BOARD_THEMES,
+	BOARD_VIEWS,
+	PIECE_SETS,
+	type BoardTheme,
+	type BoardView,
+	type PieceSetId
+} from '$lib/boardThemes';
 
 const THEME_KEY = 'leechess.boardTheme';
 const PIECES_KEY = 'leechess.pieceSet';
+const VIEW_KEY = 'leechess.boardView';
 
 /** User's board look, shared by every Board on every screen and persisted
  * locally. Defaults to Walnut × Merida — the pairing of the app's visual
@@ -10,6 +18,11 @@ const PIECES_KEY = 'leechess.pieceSet';
 class BoardPrefs {
 	themeName = $state<string>('walnut');
 	pieceSet = $state<PieceSetId>('merida');
+	view = $state<BoardView>('flat');
+	/** This browser would not draw the 3D board, so boards stay flat whatever
+	 * `view` says. Found out by trying, and never saved: it is a fact about the
+	 * browser today, not something the user chose. */
+	no3d = $state(false);
 
 	constructor() {
 		if (!browser) return;
@@ -19,6 +32,8 @@ class BoardPrefs {
 		if (pieces && PIECE_SETS.some((s) => s.id === pieces)) {
 			this.pieceSet = pieces as PieceSetId;
 		}
+		const view = localStorage.getItem(VIEW_KEY);
+		if (BOARD_VIEWS.some((v) => v.id === view)) this.view = view as BoardView;
 	}
 
 	get theme(): BoardTheme {
@@ -28,6 +43,12 @@ class BoardPrefs {
 	setTheme(name: string) {
 		this.themeName = name;
 		if (browser) localStorage.setItem(THEME_KEY, name);
+	}
+
+	setView(view: BoardView) {
+		this.view = view;
+		this.no3d = false; // asking again is a reason to try again
+		if (browser) localStorage.setItem(VIEW_KEY, view);
 	}
 
 	setPieceSet(id: PieceSetId) {

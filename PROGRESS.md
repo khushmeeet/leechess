@@ -14,6 +14,28 @@ One entry per phase; newest first. Update this doc when a phase's exit criteria 
 
 ---
 
+## Addendum — A 3D board (2026-12-24)
+
+**Goal:** a second way to draw the board, chosen in Settings → Board (Flat / 3D), on every
+screen that has a full-size one. The eight palettes apply to both.
+
+- **`Board.svelte` is now the frame, not the board.** It keeps what both share — captured rows,
+  the promotion picker, reading check off the FEN — and hands the same props to `BoardFlat`
+  (chessground, unchanged) or `Board3D` (`lib/board3d/`). No screen knows which one it has.
+- **three.js is a dynamic import**, so nobody on the flat board downloads it. If the chunk will
+  not load or there is no WebGL, the flat board is drawn instead; Settings says so in the
+  second case.
+- **The camera is fixed, and its maths is ours** (`board3d/geometry.ts`, no three.js). The
+  promotion picker and the e2e specs both need to know where a square is on screen, and
+  neither should have to load a renderer to ask.
+- **A press can mean two squares.** Pieces lean over the square behind them. `resolvePress`
+  settles it: the piece you can see wins, except on the middle of a legal destination.
+- **It only draws when something changes.** Stockfish is on the same CPU.
+- Pieces and wood are generated in code: no model or texture files, so nothing to license.
+- Not carried over from chessground: right-click arrows. The small diagrams stay flat.
+
+---
+
 ## Addendum — Takeback on a live blunder, keyboard review nav (2026-07-27)
 
 **Goal:** two places where the app produced feedback the player couldn't act on. Review had
