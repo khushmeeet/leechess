@@ -15,9 +15,28 @@ import type { Color, Key } from 'chessground/types';
 /** Half the slab's width: four squares and the frame around them. */
 export const BOARD_HALF = 4.55;
 
-/** Width over height of the picture. In perspective the board is wider than it
- * is tall, and there is nothing behind it to fill a square with. */
-export const ASPECT = 1.2;
+/** How thick the slab is, and so how far below the squares the table is. */
+export const SLAB = 0.42;
+
+/** Where the captured men stand: on the table, in a row along the edge of the
+ * board their own side plays from. The row begins with that side's label, which
+ * is type and not a thing in the scene, so room is left for it. */
+export const TRAY = {
+	/** From the middle of the board to the middle of the row: beyond the far edge,
+	 * where a king on the last rank must not put his cross through a man's feet,
+	 * and before the near one, where perspective makes any gap look wider. */
+	far: BOARD_HALF + 0.8,
+	near: BOARD_HALF + 0.6,
+	/** Smaller than the men in play, or fifteen of them would not fit. */
+	scale: 0.65,
+	/** The first man, and the step from each to the next. */
+	start: -BOARD_HALF + 1.55,
+	step: 0.5
+};
+
+/** Width over height of the picture: the board in perspective, which is wider
+ * than it is tall, and a row of captured men beyond it at either end. */
+export const ASPECT = 1.06;
 
 /** Steep enough that a king's crown stops short of the middle of the square
  * behind it, shallow enough that the pieces still stand up. */
@@ -28,7 +47,7 @@ export const CAMERA = {
 	distance: 22.9,
 	/** The point looked at, a little nearer than the middle: perspective gives
 	 * the near ranks more of the picture, and this evens up the margins. */
-	target: { y: 0, z: 0.28 }
+	target: { y: 0, z: 0.72 }
 };
 
 const SIN = Math.sin(CAMERA.elevation);
@@ -99,6 +118,27 @@ export function squareOnScreen(
 		top: project(x, 0, z - 0.5).y,
 		bottom: project(x, 0, z + 0.5).y
 	};
+}
+
+/** Where the nth captured man of a side stands on the table. */
+export function trayToWorld(
+	color: Color,
+	index: number,
+	orientation: Color
+): { x: number; y: number; z: number } {
+	return {
+		x: TRAY.start + index * TRAY.step,
+		y: -SLAB,
+		z: color === orientation ? TRAY.near : -TRAY.far
+	};
+}
+
+/** Where a side's label goes on the canvas: flush with the corner of the board
+ * it is beside, and level with the feet of the men in its row. */
+export function trayLabelOnScreen(color: Color, orientation: Color): ScreenPoint {
+	const { y, z } = trayToWorld(color, 0, orientation);
+	const edge = Math.sign(z) * BOARD_HALF;
+	return { x: project(-BOARD_HALF, 0, edge).x, y: project(0, y, z).y };
 }
 
 /** Where a piece being dragged stands, given where it was taken hold of.

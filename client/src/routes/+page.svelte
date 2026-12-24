@@ -763,8 +763,10 @@
 	}
 
 	/* The 3D board has the page behind it, not a box to shade in: this fades
-	 * the board into the page instead. */
+	 * the board into the page instead, and the captured men that are in the
+	 * picture with it. */
 	.result-overlay.on-page {
+		inset: 0;
 		background: color-mix(in srgb, var(--color-paper) 62%, transparent);
 	}
 

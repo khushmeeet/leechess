@@ -298,8 +298,8 @@
 				</div>
 
 				<!-- Only the sets that change the board in view. The flat ones also
-				     draw what a 3D board leaves flat (captures, the promotion picker,
-				     diagrams), but offered beside it they look like they do nothing. -->
+				     draw what a 3D board leaves flat (the promotion picker, diagrams),
+				     but offered beside it they look like they do nothing. -->
 				<h2 class="mt-4 {HEADING}">Pieces</h2>
 				{#if boardPrefs.in3d}
 					<div class="grid grid-cols-3 gap-2">

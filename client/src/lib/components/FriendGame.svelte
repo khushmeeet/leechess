@@ -381,11 +381,11 @@
 
 						     The 3D board is the exception: it has the page behind it,
 						     not a box to shade in, so there it fades into the page's
-						     own paper, and the type is ink. -->
+						     own paper, captured men and all, and the type is ink. -->
 						<div
-							class="@container absolute inset-x-0 inset-y-7 z-10 grid content-center text-center {boardPrefs.in3d
-								? 'bg-paper/78'
-								: 'bg-[rgb(18_16_12/78%)]'}"
+							class="@container absolute inset-x-0 z-10 grid content-center text-center {boardPrefs.in3d
+								? 'inset-y-0 bg-paper/78'
+								: 'inset-y-7 bg-[rgb(18_16_12/78%)]'}"
 							data-testid="friend-result"
 							aria-hidden="true"
 							in:fade={{ duration: beat(240) }}

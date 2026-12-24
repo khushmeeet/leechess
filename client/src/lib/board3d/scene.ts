@@ -40,6 +40,7 @@ import type { DrawShape } from 'chessground/draw';
 import type { Color, Key } from 'chessground/types';
 import type { BoardTheme } from '$lib/boardThemes';
 import type { CheckState } from '$lib/boardCheck';
+import type { Eliminated } from '$lib/eliminated';
 import {
 	ASPECT,
 	BOARD_HALF,
@@ -47,7 +48,10 @@ import {
 	CAMERA_POSITION,
 	carry,
 	resolvePress,
+	SLAB,
 	squareToWorld,
+	TRAY,
+	trayToWorld,
 	unproject,
 	VERTICAL_FOV,
 	worldToSquare,
@@ -59,7 +63,6 @@ import { pieceSet3d, type Finish, type PieceSet3dId } from './sets';
 import { boardTop, checkGlow, frameColor, pieceGrain } from './textures';
 
 const MOVE_MS = 240;
-const SLAB = 0.42;
 /** How far a pointer travels before a press is a drag and not a click. */
 const DRAG_PX = { mouse: 4, touch: 9 };
 
@@ -124,10 +127,14 @@ export class BoardScene {
 	private grain: Texture | undefined;
 	private environment: { texture: Texture; dispose: () => void };
 	private pieceLayer = new Group();
+	/** Apart from the men in play, so that nobody can press one. */
+	private trayLayer = new Group();
 	private markLayer = new Group();
 	private hoverLayer = new Group();
 
 	private men = new Map<Key, Man>();
+	/** The men each side has lost, in the order they stand in. */
+	private tray: Record<Color, Man[]> = { white: [], black: [] };
 	private tweens = new Map<object, Tween>();
 	private frame = 0;
 	/** What the canvas was last sized to. */
@@ -175,7 +182,7 @@ export class BoardScene {
 		this.environment = this.light();
 		this.setPieces(set);
 		this.furnish();
-		this.scene.add(this.pieceLayer, this.markLayer, this.hoverLayer);
+		this.scene.add(this.pieceLayer, this.trayLayer, this.markLayer, this.hoverLayer);
 		this.listen();
 	}
 
@@ -271,6 +278,7 @@ export class BoardScene {
 			this.release();
 			this.settle();
 			for (const [key, man] of this.men) this.stand(man, key);
+			for (const man of this.trayMen()) this.line(man, false);
 		}
 		this.renderMarks();
 	}
@@ -285,7 +293,7 @@ export class BoardScene {
 		const old = [...Object.values(this.geometries ?? {}), ...Object.values(this.ink ?? {})];
 		this.geometries = buildPieces(shape);
 		this.ink = { white: this.finish(white), black: this.finish(black) };
-		for (const { mesh, role, color } of this.men.values()) {
+		for (const { mesh, role, color } of [...this.men.values(), ...this.trayMen()]) {
 			mesh.geometry = this.geometries[role];
 			mesh.material = this.ink[color];
 		}
@@ -336,6 +344,25 @@ export class BoardScene {
 		this.renderMarks();
 	}
 
+	/** Stand the captured men beside the board. One just taken appears in its
+	 * place in the row, and the others make room for it. */
+	setEliminated(eliminated: Eliminated, animate = true) {
+		for (const color of ['white', 'black'] as const) {
+			const before = [...this.tray[color]];
+			this.tray[color] = eliminated[color].map((role) => {
+				const at = before.findIndex((man) => man.role === role);
+				if (at >= 0) return before.splice(at, 1)[0];
+				const mesh = this.carve({ color, role });
+				mesh.scale.setScalar(0.001);
+				this.trayLayer.add(mesh);
+				return { color, role, mesh };
+			});
+			for (const man of this.tray[color]) this.line(man, animate);
+			// taken back, or another game
+			for (const { mesh } of before) this.shrink(mesh, animate);
+		}
+	}
+
 	setRules(rules: BoardRules) {
 		this.rules = rules;
 		if (!this.canMove()) {
@@ -381,12 +408,17 @@ export class BoardScene {
 		man.mesh.position.set(x, 0, z);
 	}
 
-	private place(key: Key, piece: PlacedPiece) {
+	private carve(piece: PlacedPiece): Man['mesh'] {
 		const mesh = new Mesh(this.geometries[piece.role], this.ink[piece.color]);
 		mesh.castShadow = mesh.receiveShadow = true;
 		// Turned a little toward the other side, not square-on: a knight is only
 		// a knight in profile, and the profile has to face the player.
 		if (piece.role === 'knight') mesh.rotation.y = -0.35;
+		return mesh;
+	}
+
+	private place(key: Key, piece: PlacedPiece) {
+		const mesh = this.carve(piece);
 		const man: Man = { color: piece.color, role: piece.role, mesh };
 		this.men.set(key, man);
 		this.stand(man, key);
@@ -397,15 +429,39 @@ export class BoardScene {
 		const man = this.men.get(key);
 		if (!man) return;
 		this.men.delete(key);
-		const { mesh } = man;
+		this.shrink(man.mesh, animate);
+	}
+
+	/** Away to nothing, where it stands. */
+	private shrink(mesh: Mesh, animate: boolean) {
+		const from = mesh.scale.x;
 		this.tween(
 			mesh,
 			animate,
-			(p) => mesh.scale.setScalar(Math.max(0.001, 1 - p)),
+			(p) => mesh.scale.setScalar(Math.max(0.001, from * (1 - p))),
 			() => {
-				this.pieceLayer.remove(mesh);
+				mesh.removeFromParent();
 			}
 		);
+	}
+
+	private trayMen(): Man[] {
+		return [...this.tray.white, ...this.tray.black];
+	}
+
+	/** Bring a captured man to its place in the row: along it if it is standing
+	 * there already, up out of the table if it is new. Size and place go in one
+	 * motion, since a second capture may come while the first is still growing. */
+	private line(man: Man, animate: boolean) {
+		const { mesh, color } = man;
+		const { x, y, z } = trayToWorld(color, this.tray[color].indexOf(man), this.orientation);
+		const size = mesh.scale.x;
+		const from = size < 0.01 ? x : mesh.position.x;
+		if (from === x && size === TRAY.scale && mesh.position.z === z) return;
+		this.tween(mesh, animate, (p) => {
+			mesh.position.set(from + (x - from) * p, y, z);
+			mesh.scale.setScalar(size + (TRAY.scale - size) * p);
+		});
 	}
 
 	private travel(man: Man, to: Key, animate: boolean) {
