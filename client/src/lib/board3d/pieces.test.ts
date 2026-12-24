@@ -47,6 +47,13 @@ describe.each(SHAPES)('the %s men', (shape) => {
 		}
 	});
 
+	it('are darker in the hollows than on the crown, so a pale one keeps its shape', () => {
+		// a rook is hollow on top, inside its battlements
+		const { array } = pieces.rook.getAttribute('color');
+		expect(Math.min(...array)).toBeLessThan(0.75);
+		expect(Math.max(...array)).toBe(1);
+	});
+
 	it('have a king that can be drawn in outline', () => {
 		expect(kingOutline(shape)).toMatch(/^M[-\d. LMZ]+Z$/);
 	});

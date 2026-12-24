@@ -39,14 +39,14 @@ export const PIECE_SETS_3D: PieceSet3d[] = [
 		id: 'slim',
 		label: 'Slim',
 		shape: 'slim',
-		white: { color: '#f7f1e4', roughness: 0.4, varnish: 0.5 },
+		white: { color: '#e8dcc6', roughness: 0.4, varnish: 0.5 },
 		black: { color: '#5c1f18', roughness: 0.35, varnish: 0.5 }
 	},
 	{
 		id: 'modern',
 		label: 'Modern',
 		shape: 'modern',
-		white: { color: '#f1f0ec', roughness: 0.7 },
+		white: { color: '#d9d4c9', roughness: 0.7 },
 		black: { color: '#2b3036', roughness: 0.62 }
 	},
 	{

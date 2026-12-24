@@ -32,14 +32,40 @@ function arc(radius: number, height: number, from: number, to: number, steps = 1
 	});
 }
 
-/** Everything is painted white except cuts and eyes, which are shaded dark so
- * they read as recesses under either side's colour. */
-function shade(geometry: BufferGeometry, value = 1): BufferGeometry {
-	const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-	flat.deleteAttribute('uv');
-	const count = flat.getAttribute('position').count;
-	flat.setAttribute('color', new Float32BufferAttribute(new Array(count * 3).fill(value), 3));
-	return flat;
+/** Everything is painted white except grooves, cuts and eyes, which are shaded
+ * dark so they read as recesses under either side's colour. A list of values
+ * is gone through over and over, as a lathe does its profile. */
+function shade(geometry: BufferGeometry, value: number | number[] = 1): BufferGeometry {
+	const values = [value].flat();
+	const { count } = geometry.getAttribute('position');
+	const colors = Array.from(
+		{ length: count * 3 },
+		(_, i) => values[Math.floor(i / 3) % values.length]
+	);
+	geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+	geometry.deleteAttribute('uv');
+	return geometry.index ? geometry.toNonIndexed() : geometry;
+}
+
+/** How dark the deepest groove is. */
+const GROOVE = 0.62;
+
+/** How much light reaches each point of a profile: less where the rest of the
+ * outline rises in front of it. The lamps cannot show this on a pale piece,
+ * where a collar and the foot under it come out the same white. */
+function grooves(profile: Profile): number[] {
+	return profile.map(([r, y], i) => {
+		const [r0, y0] = profile[Math.max(0, i - 1)];
+		const [r1, y1] = profile[Math.min(profile.length - 1, i + 1)];
+		const slope = Math.hypot(r1 - r0, y1 - y0) || 1;
+		const [outR, outY] = [(y1 - y0) / slope, (r0 - r1) / slope];
+		const hidden = profile.map(([pr, py]) => {
+			const distance = Math.hypot(pr - r, py - y);
+			if (!distance) return 0;
+			return (((pr - r) * outR + (py - y) * outY) / distance) * Math.exp(-distance / 0.25);
+		});
+		return 1 - GROOVE * Math.min(1, Math.max(0, ...hidden));
+	});
 }
 
 function lathe(profile: Profile): BufferGeometry {
@@ -47,7 +73,8 @@ function lathe(profile: Profile): BufferGeometry {
 		new LatheGeometry(
 			profile.map(([r, y]) => new Vector2(r, y)),
 			LATHE_SEGMENTS
-		)
+		),
+		grooves(profile)
 	);
 }
 
