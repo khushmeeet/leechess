@@ -168,3 +168,28 @@ export function checkGlow(mate: boolean): CanvasTexture {
 	ctx.fillRect(0, 0, SIZE, SIZE);
 	return texture(ctx);
 }
+
+/** The grain in the wooden men, for their own colour to show through: long
+ * fibres up the piece, some wide and faint, most fine. */
+export function pieceGrain(): CanvasTexture {
+	const SIZE = 512;
+	const ctx = canvas(SIZE);
+	const random = seeded(12);
+	ctx.fillStyle = '#f4f4f4';
+	ctx.fillRect(0, 0, SIZE, SIZE);
+	for (let i = 0; i < 170; i++) {
+		const x = random() * SIZE;
+		const bend = (random() - 0.5) * 26;
+		const wide = random() < 0.2;
+		ctx.strokeStyle =
+			random() < 0.7
+				? `rgba(150, 84, 30, ${(wide ? 0.14 : 0.34) * random()})`
+				: `rgba(255, 255, 255, ${0.5 * random()})`;
+		ctx.lineWidth = wide ? 6 + random() * 10 : 0.8 + random() * 1.8;
+		ctx.beginPath();
+		ctx.moveTo(x, -4);
+		ctx.bezierCurveTo(x + bend, SIZE * 0.3, x - bend, SIZE * 0.7, x + bend * 0.5, SIZE + 4);
+		ctx.stroke();
+	}
+	return texture(ctx);
+}

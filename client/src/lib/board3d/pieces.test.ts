@@ -16,7 +16,7 @@ describe.each(SHAPES)('the %s men', (shape) => {
 
 	it('are solid shapes with nothing undefined in them', () => {
 		for (const role of ROLES) {
-			for (const name of ['position', 'normal', 'color']) {
+			for (const name of ['position', 'normal', 'color', 'uv']) {
 				const { array } = pieces[role].getAttribute(name);
 				expect(array.length, `${role} ${name}`).toBeGreaterThan(0);
 				expect(array.every(Number.isFinite), `${role} ${name}`).toBe(true);

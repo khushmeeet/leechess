@@ -302,7 +302,7 @@
 				     that orphan set the middle column's height by itself. -->
 				<h2 class="mt-4 {HEADING}">Pieces</h2>
 				{#if boardPrefs.in3d}
-					<div class="grid grid-cols-4 gap-2">
+					<div class="grid grid-cols-3 gap-2">
 						{#each PIECE_SETS_3D as set (set.id)}
 							<button
 								aria-pressed={boardPrefs.pieceSet3d === set.id}

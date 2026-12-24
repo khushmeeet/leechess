@@ -56,7 +56,7 @@ import {
 import { buildPieces, type PieceGeometries } from './pieces';
 import { planPosition, type PlacedPiece } from './position';
 import { pieceSet3d, type Finish, type PieceSet3dId } from './sets';
-import { boardTop, checkGlow, frameColor } from './textures';
+import { boardTop, checkGlow, frameColor, pieceGrain } from './textures';
 
 const MOVE_MS = 240;
 const SLAB = 0.42;
@@ -121,6 +121,7 @@ export class BoardScene {
 	private top: MeshStandardMaterial;
 	private slab: MeshStandardMaterial;
 	private glows: Partial<Record<'check' | 'mate', Texture>> = {};
+	private grain: Texture | undefined;
 	private environment: { texture: Texture; dispose: () => void };
 	private pieceLayer = new Group();
 	private markLayer = new Group();
@@ -292,13 +293,14 @@ export class BoardScene {
 		this.draw();
 	}
 
-	private finish({ color, roughness, metal, varnish = 0 }: Finish): MeshPhysicalMaterial {
+	private finish({ color, roughness, metal, varnish = 0, grain }: Finish): MeshPhysicalMaterial {
 		const material = new MeshPhysicalMaterial({
 			vertexColors: true,
 			color,
 			roughness,
 			clearcoat: varnish,
-			clearcoatRoughness: 0.35
+			clearcoatRoughness: 0.35,
+			map: grain ? (this.grain ??= pieceGrain()) : null
 		});
 		if (metal) {
 			// Metal has no colour but what it reflects, and the room is turned
@@ -364,6 +366,7 @@ export class BoardScene {
 		for (const geometry of Object.values(this.geometries)) geometry.dispose();
 		for (const material of Object.values(this.ink)) material.dispose();
 		for (const glow of Object.values(this.glows)) glow.dispose();
+		this.grain?.dispose();
 		this.environment.dispose();
 		this.renderer.dispose();
 		// Disposing empties the context but keeps it, and a browser allows a page
