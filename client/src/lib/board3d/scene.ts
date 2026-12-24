@@ -457,6 +457,8 @@ export class BoardScene {
 		const { x, y, z } = trayToWorld(color, this.tray[color].indexOf(man), this.orientation);
 		const size = mesh.scale.x;
 		const from = size < 0.01 ? x : mesh.position.x;
+		// one not yet begun would still carry him off to where he last belonged
+		this.tweens.delete(mesh);
 		if (from === x && size === TRAY.scale && mesh.position.z === z) return;
 		this.tween(mesh, animate, (p) => {
 			mesh.position.set(from + (x - from) * p, y, z);
