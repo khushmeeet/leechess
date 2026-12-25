@@ -7,6 +7,9 @@ import {
 	resolvePress,
 	squareOnScreen,
 	squareToWorld,
+	TRAY,
+	trayLabelOnScreen,
+	trayToWorld,
 	unproject,
 	worldToSquare
 } from './geometry';
@@ -48,6 +51,37 @@ describe('the 3D board on screen', () => {
 	it('is on no square out on the frame', () => {
 		expect(worldToSquare(4.2, 0, 'white')).toBeUndefined();
 		expect(worldToSquare(0, -4.2, 'black')).toBeUndefined();
+	});
+});
+
+describe('the captured men beside the board', () => {
+	it('stand on the side they were lost from, whichever way round the board is', () => {
+		expect(trayToWorld('white', 0, 'white').z).toBeGreaterThan(BOARD_HALF);
+		expect(trayToWorld('black', 0, 'white').z).toBeLessThan(-BOARD_HALF);
+		expect(trayToWorld('white', 0, 'black').z).toBeLessThan(-BOARD_HALF);
+		expect(trayToWorld('black', 0, 'black').z).toBeGreaterThan(BOARD_HALF);
+	});
+
+	it('all fit along the edge of the board, and in the picture', () => {
+		for (const side of SIDES) {
+			// everything but the king
+			const { x, y, z } = trayToWorld(side, 14, 'white');
+			expect(x + TRAY.step / 2).toBeLessThan(BOARD_HALF);
+			// a queen's height, and the front of her foot
+			expect(project(x, y + 1.25 * TRAY.scale, z).y).toBeGreaterThan(0);
+			expect(project(x, y, z + TRAY.step / 2).y).toBeLessThan(1);
+		}
+	});
+
+	it('are named from the corner of the board, clear of the first of them', () => {
+		for (const side of SIDES) {
+			const label = trayLabelOnScreen(side, 'white');
+			const { x, y, z } = trayToWorld(side, 0, 'white');
+			expect(label.x).toBeCloseTo(project(-BOARD_HALF, 0, Math.sign(z) * BOARD_HALF).x);
+			expect(label.y).toBeCloseTo(project(x, y, z).y);
+			// about what the word takes up on a phone
+			expect(project(x - TRAY.step / 2, y, z).x - label.x).toBeGreaterThan(0.09);
+		}
 	});
 });
 

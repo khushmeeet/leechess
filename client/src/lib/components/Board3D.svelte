@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { BoardScene } from '$lib/board3d/scene';
+	import type { Eliminated } from '$lib/eliminated';
 	import { boardPrefs } from '$lib/stores/boardPrefs.svelte';
 	import type { BoardSurface } from './boardSurface';
 
@@ -15,9 +16,12 @@
 		autoShapes,
 		check,
 		syncKey,
+		eliminated,
 		onmove,
 		onunsupported
 	}: BoardSurface & {
+		/** The men to stand beside the board. */
+		eliminated: Eliminated;
 		/** There is no WebGL here; the parent should draw something else. */
 		onunsupported: () => void;
 	} = $props();
@@ -88,6 +92,7 @@
 		// A board that has just appeared is already in its position; only one
 		// that was showing another has anywhere to move from.
 		scene?.setPosition(fen, scene === shown);
+		scene?.setEliminated(eliminated, scene === shown);
 		shown = scene;
 	});
 

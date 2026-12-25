@@ -19,8 +19,8 @@ One entry per phase; newest first. Update this doc when a phase's exit criteria 
 **Goal:** a second way to draw the board, chosen in Settings → Board (Flat / 3D), on every
 screen that has a full-size one. The eight palettes apply to both.
 
-- **`Board.svelte` is now the frame, not the board.** It keeps what both share — captured rows,
-  the promotion picker, reading check off the FEN — and hands the same props to `BoardFlat`
+- **`Board.svelte` is now the frame, not the board.** It keeps what both share — which men are
+  captured, the promotion picker, reading check off the FEN — and hands the same props to `BoardFlat`
   (chessground, unchanged) or `Board3D` (`lib/board3d/`). No screen knows which one it has.
 - **three.js is a dynamic import**, so nobody on the flat board downloads it. If the chunk will
   not load or there is no WebGL, the flat board is drawn instead, and
@@ -32,13 +32,15 @@ screen that has a full-size one. The eight palettes apply to both.
   settles it: the piece you can see wins, except on the middle of a legal destination.
 - **It only draws when something changes.** Stockfish is on the same CPU.
 - **Nothing is drawn behind it.** The canvas is transparent and the ground is only a shadow, so
-  the board stands on the page in light and dark. Its box is 6:5 rather than square
-  (`ASPECT`), because that is the shape of a board in perspective.
+  the board stands on the page in light and dark. Its box is a little wider
+  than it is tall (`ASPECT`): the board in perspective, and a row of captured men at either end.
+- **Captured men stand on the table**, along the edge their side plays from, smaller than the men in
+  play (`TRAY`). They are in a layer of their own so a press cannot land on one. The Black and White
+  labels are still HTML, placed at the board's corners by the same camera maths.
 - Pieces and wood are generated in code: no model or texture files, so nothing to license.
 - **It has its own piece sets** (`board3d/sets.ts`): Staunton, Slim, Metal. The flat sets
   are drawings with no third dimension to give it. While 3D is on, Settings → Pieces offers
-  only these. The last flat set chosen still draws the captures, the promotion picker and the
-  diagrams, but it is changed from the flat view: offered in 3D, it looked like it did nothing.
+  only these. The last flat set chosen still draws the promotion picker and the diagrams, but it is changed from the flat view: offered in 3D, it looked like it did nothing.
 - **Detail is carved and then darkened.** The lamps alone leave a pale piece a white blob, so every
   groove is also painted darker (`grooves` in `pieces.ts`). Staunton and Slim are wood, with grain.
 - Not carried over from chessground: right-click arrows. The small diagrams stay flat.

@@ -5,28 +5,10 @@
 	import '$lib/pieces.css';
 	import { boardVars } from '$lib/boardThemes';
 	import { readCheck } from '$lib/boardCheck';
-	import { ASPECT, squareOnScreen } from '$lib/board3d/geometry';
+	import { readEliminated } from '$lib/eliminated';
+	import { ASPECT, squareOnScreen, trayLabelOnScreen } from '$lib/board3d/geometry';
 	import { boardPrefs } from '$lib/stores/boardPrefs.svelte';
 	import BoardFlat from './BoardFlat.svelte';
-
-	type PieceColor = 'white' | 'black';
-	type PieceRole = 'queen' | 'rook' | 'bishop' | 'knight' | 'pawn';
-	type PieceCounts = Record<PieceRole, number>;
-
-	const INITIAL_COUNTS: PieceCounts = {
-		queen: 1,
-		rook: 2,
-		bishop: 2,
-		knight: 2,
-		pawn: 8
-	};
-	const FEN_ROLES: Record<string, PieceRole | undefined> = {
-		q: 'queen',
-		r: 'rook',
-		b: 'bishop',
-		n: 'knight',
-		p: 'pawn'
-	};
 
 	interface Props {
 		fen: string;
@@ -67,7 +49,7 @@
 
 	/** A pawn just landed on the last rank: the move is held back until the
 	 * user picks the promotion piece (or cancels, snapping the pawn back). */
-	let pendingPromotion = $state<{ orig: Key; dest: Key; color: PieceColor } | null>(null);
+	let pendingPromotion = $state<{ orig: Key; dest: Key; color: Color } | null>(null);
 
 	const PROMOTION_ROLES = [
 		{ role: 'queen', letter: 'q' },
@@ -134,42 +116,24 @@
 		return `left: ${(orientation === 'white' ? file : 7 - file) * 12.5}%`;
 	});
 
-	const eliminated = $derived.by((): Record<PieceColor, PieceRole[]> => {
-		const remaining: Record<PieceColor, PieceCounts> = {
-			white: { queen: 0, rook: 0, bishop: 0, knight: 0, pawn: 0 },
-			black: { queen: 0, rook: 0, bishop: 0, knight: 0, pawn: 0 }
-		};
+	const eliminated = $derived(readEliminated(fen));
 
-		for (const symbol of fen.split(' ')[0]) {
-			const role = FEN_ROLES[symbol.toLowerCase()];
-			if (!role) continue;
-			const color = symbol === symbol.toUpperCase() ? 'white' : 'black';
-			remaining[color][role] += 1;
-		}
-
-		return Object.fromEntries(
-			(['white', 'black'] as const).map((color) => [
-				color,
-				(Object.keys(INITIAL_COUNTS) as PieceRole[]).flatMap((role) =>
-					Array.from(
-						{ length: Math.max(0, INITIAL_COUNTS[role] - remaining[color][role]) },
-						() => role
-					)
-				)
-			])
-		) as Record<PieceColor, PieceRole[]>;
-	});
-
-	const topColor = $derived<PieceColor>(orientation === 'white' ? 'black' : 'white');
-	const bottomColor = $derived<PieceColor>(orientation);
+	const topColor = $derived<Color>(orientation === 'white' ? 'black' : 'white');
+	const bottomColor = $derived<Color>(orientation);
 
 	/** The king standing in it, and how deep — the stain on its square is
 	 * styled off `data-check` below (see board.css). */
 	const check = $derived(readCheck(fen));
 
-	function eliminatedLabel(color: PieceColor): string {
+	function eliminatedLabel(color: Color): string {
 		const pieces = eliminated[color];
 		return `${color === 'white' ? 'White' : 'Black'} eliminated pieces: ${pieces.length ? pieces.join(', ') : 'none'}`;
+	}
+
+	/** On the 3D board the row is part of the picture, label and all. */
+	function trayPlace(color: Color): string {
+		const { x, y } = trayLabelOnScreen(color, orientation);
+		return `left: ${x * 100}%; top: ${y * 100}%`;
 	}
 
 	$effect(() => {
@@ -180,24 +144,27 @@
 	});
 </script>
 
-{#snippet eliminatedRow(color: PieceColor)}
+{#snippet eliminatedRow(color: Color)}
 	<div
-		class="eliminated-row"
+		class={in3d ? 'tray-label' : 'eliminated-row'}
+		style={in3d ? trayPlace(color) : undefined}
 		data-testid="eliminated-{color}"
 		role="group"
 		aria-label={eliminatedLabel(color)}
 	>
 		<span class="side-label">{color}</span>
-		<div class="eliminated-pieces" aria-hidden="true">
-			{#each eliminated[color] as role, index (`${role}-${index}`)}
-				<piece class="eliminated-piece {role} {color}"></piece>
-			{/each}
-		</div>
+		{#if !in3d}
+			<div class="eliminated-pieces" aria-hidden="true">
+				{#each eliminated[color] as role, index (`${role}-${index}`)}
+					<piece class="eliminated-piece {role} {color}"></piece>
+				{/each}
+			</div>
+		{/if}
 	</div>
 {/snippet}
 
 <!-- Outer div owns the user's board prefs, for whichever board is drawn and the
-     captured rows around it. data-check is what tells the stain on the king's
+     captured men around it. data-check is what tells the stain on the king's
      square (board.css) how bad it is — chessground marks the square, but knows
      only "in check". -->
 <div
@@ -205,9 +172,10 @@
 	style={boardVars(boardPrefs.theme)}
 	data-check={check && (check.mate ? 'mate' : 'check')}
 >
-	{@render eliminatedRow(topColor)}
+	{#if !in3d}{@render eliminatedRow(topColor)}{/if}
 	<div class="relative w-full" class:in3d style="aspect-ratio: {in3d ? ASPECT : 1}">
 		{#if in3d}
+			{@render eliminatedRow(topColor)}
 			<!-- while it loads, its place is held by the box around it -->
 			{#await load3d() then Board3D}
 				{#if Board3D}
@@ -222,11 +190,13 @@
 						{autoShapes}
 						{check}
 						syncKey={syncKey + localSync}
+						{eliminated}
 						onmove={handleMove}
 						onunsupported={() => (boardPrefs.no3d = 'unsupported')}
 					/>
 				{/if}
 			{/await}
+			{@render eliminatedRow(bottomColor)}
 		{:else}
 			<BoardFlat
 				{fen}
@@ -270,7 +240,7 @@
 			</div>
 		{/if}
 	</div>
-	{@render eliminatedRow(bottomColor)}
+	{#if !in3d}{@render eliminatedRow(bottomColor)}{/if}
 </div>
 
 <svelte:window
@@ -300,6 +270,25 @@
 		letter-spacing: 0.09em;
 		line-height: 1;
 		text-transform: uppercase;
+	}
+
+	/* Sized against the board, as the men in the row beside it are. Never in the
+	 * way of a press: a piece carried off the board passes over it. */
+	.in3d {
+		container-type: inline-size;
+	}
+
+	.tray-label {
+		position: absolute;
+		z-index: 1;
+		transform: translateY(-50%);
+		pointer-events: none;
+	}
+
+	.tray-label .side-label {
+		width: auto;
+		height: auto;
+		font-size: clamp(0.5rem, 2.4cqw, 0.75rem);
 	}
 
 	.eliminated-pieces {

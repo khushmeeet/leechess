@@ -1,6 +1,12 @@
 import type { Key } from 'chessground/types';
 import type { Page } from '@playwright/test';
-import { project, squareOnScreen, squareToWorld } from '../src/lib/board3d/geometry';
+import {
+	BOARD_HALF,
+	project,
+	squareOnScreen,
+	squareToWorld,
+	trayToWorld
+} from '../src/lib/board3d/geometry';
 import { PIECE_SETS_3D } from '../src/lib/board3d/sets';
 import { expect, test } from './fixtures';
 import { consoleErrors, restoreActiveGame, waitForEngineReady } from './helpers';
@@ -135,6 +141,50 @@ test('pieces are moved by pressing and by dragging', async ({ page }) => {
 	await page.mouse.move(to.x, to.y, { steps: 4 });
 	await page.mouse.up();
 	await expect.poll(() => fen(page)).toMatch(/\/P[^/]*\/1PPP1PPP\//);
+});
+
+test('a captured man stands beside the board, by the name of his side', async ({ page }) => {
+	await chooses3d(page);
+	await restoreActiveGame(page, { moves: ['e2e4', 'd7d5'] });
+	await page.goto('/');
+	await drawn(page);
+	await board(page).scrollIntoViewIfNeeded();
+	const box = (await board(page).boundingBox())!;
+
+	// the label starts where the board does, and is on the table beyond it
+	for (const [color, edge] of [
+		['black', -BOARD_HALF],
+		['white', BOARD_HALF]
+	] as const) {
+		const label = (await page.getByTestId(`eliminated-${color}`).boundingBox())!;
+		const corner = project(-BOARD_HALF, 0, edge);
+		expect(Math.abs(label.x - (box.x + corner.x * box.width))).toBeLessThan(2);
+		if (color === 'black') expect(label.y).toBeLessThan(box.y + corner.y * box.height);
+		else expect(label.y).toBeGreaterThan(box.y + corner.y * box.height);
+	}
+
+	const first = trayToWorld('black', 0, 'white');
+	const at = project(first.x, first.y + 0.2, first.z);
+	const place = async () =>
+		(
+			await page.screenshot({
+				clip: {
+					x: box.x + at.x * box.width - 6,
+					y: box.y + at.y * box.height - 6,
+					width: 12,
+					height: 12
+				}
+			})
+		).toString('base64');
+	const empty = await place();
+
+	await press(page, 'e4');
+	await press(page, 'd5');
+	await expect(page.getByTestId('eliminated-black')).toHaveAttribute(
+		'aria-label',
+		'Black eliminated pieces: pawn'
+	);
+	await expect.poll(place).not.toBe(empty);
 });
 
 test('an illegal square is refused', async ({ page }) => {
